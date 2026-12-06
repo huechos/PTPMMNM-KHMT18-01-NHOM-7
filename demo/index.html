@@ -19,7 +19,7 @@
     </div>
     <div class="topbar-actions">
       <a class="pill-link" href="studio.html">Quản lý kênh</a>
-      <span class="avatar avatar-viewer" title="Minh Anh (người xem)">M</span>
+      <span class="avatar avatar-viewer" id="viewer-avatar" title="Người xem">?</span>
     </div>
   </header>
 
@@ -97,7 +97,11 @@
       <button type="button" class="jump-latest" id="jump-latest" hidden>↓ Tin nhắn mới</button>
 
       <div class="chat-compose">
-        <div class="composer-user"><span class="avatar avatar-small">M</span><span>Đang bình luận với tên <strong>Minh Anh</strong></span></div>
+        <div class="composer-user">
+          <span class="avatar avatar-small" id="composer-avatar">?</span>
+          <label for="viewer-name">Tên hiển thị</label>
+          <input class="viewer-name-input" id="viewer-name" maxlength="40" placeholder="Nhập tên của bạn" autocomplete="nickname">
+        </div>
         <form id="comment-form" autocomplete="off">
           <label class="sr-only" for="comment-input">Viết bình luận</label>
           <input id="comment-input" maxlength="200" placeholder="Trò chuyện…" required>

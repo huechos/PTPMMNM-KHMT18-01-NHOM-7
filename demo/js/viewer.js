@@ -7,8 +7,27 @@
   const messagesEl = $('messages');
   const form = $('comment-form');
   const input = $('comment-input');
+  const viewerName = $('viewer-name');
   const jump = $('jump-latest');
   const VISIBLE_LIMIT = 120;
+
+  function renderViewerName() {
+    const initial = store.VIEWER.name.charAt(0).toUpperCase() || '?';
+    $('composer-avatar').textContent = initial;
+    $('viewer-avatar').textContent = initial;
+  }
+  viewerName.value = store.VIEWER.name;
+  renderViewerName();
+  viewerName.addEventListener('change', () => {
+    const name = viewerName.value.trim();
+    if (!name) return;
+    if (!store.setViewerName(name)) {
+      toast('Tên hiển thị phải có từ 1 đến 40 ký tự.');
+      return;
+    }
+    viewerName.value = store.VIEWER.name;
+    renderViewerName();
+  });
 
   /* ---------- chat ---------- */
   const seen = new Set(); // id đã vẽ – chỉ tin mới mới có hiệu ứng xuất hiện
@@ -46,12 +65,25 @@
     event.preventDefault();
     const text = input.value.trim();
     if (!text) return;
-    if (store.isBanned(store.VIEWER.name)) {
+    const name = viewerName.value.trim();
+    if (!name) {
+      toast('Hãy nhập tên hiển thị trước khi bình luận.');
+      viewerName.focus();
+      return;
+    }
+    if (!store.setViewerName(name)) {
+      toast('Tên hiển thị phải có từ 1 đến 40 ký tự.');
+      viewerName.focus();
+      return;
+    }
+    viewerName.value = store.VIEWER.name;
+    renderViewerName();
+    if (store.isBanned(name)) {
       toast('Bạn đã bị chủ kênh chặn bình luận.');
       return;
     }
     // PHẦN 1: bình luận hiện ngay. PHẦN 2: backend sẽ kiểm tra bộ lọc và trả về status phù hợp.
-    store.addComment({ name: store.VIEWER.name, color: store.VIEWER.color, text });
+    store.addComment({ name, color: store.VIEWER.color, text });
     input.value = '';
     updateCharCount();
     messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -121,7 +153,7 @@
     btn.setAttribute('aria-pressed', String(on));
     btn.classList.toggle('is-active', on);
   });
-  $('subscribe-button').addEventListener('click', () => store.updateStream({ subscribed: !store.getStream().subscribed }));
+  $('subscribe-button').addEventListener('click', () => store.toggleSubscribe());
   $('share-button').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(location.href); toast('Đã sao chép liên kết livestream'); }
     catch { toast('Không thể sao chép liên kết trên trình duyệt này'); }
@@ -135,10 +167,12 @@
     'Đã đăng ký kênh rồi nha!', 'Mây trôi đẹp như tranh luôn 🌄', 'Mai anh đi Y Tý hả?'
   ];
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-  setInterval(() => {
-    if (document.hidden) return;
-    store.addComment({ name: pick(botUsers), text: pick(botLines) });
-  }, 7000);
+  if (!store.isRemote) {
+    setInterval(() => {
+      if (document.hidden) return;
+      store.addComment({ name: pick(botUsers), text: pick(botLines) });
+    }, 7000);
+  }
 
   /* ---------- khởi động ---------- */
   store.onChange(() => { renderStream(); renderChat(); });

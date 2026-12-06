@@ -1,10 +1,9 @@
 /*
  * LiveTube – lớp dữ liệu của bản DEMO (PHẦN 1 – frontend).
  *
- * Hiện dữ liệu lưu trong localStorage và đồng bộ giữa các tab cùng trình duyệt
- * (viewer <-> studio). Mọi thao tác đều đi qua đối tượng LiveTube.store nên
- * Ở PHẦN 2 chỉ cần thay phần ruột của các hàm này bằng fetch() / WebSocket
- * gọi backend, còn viewer.js và studio.js giữ nguyên.
+ * Khi chạy qua server, localStorage là cache còn API/SSE đồng bộ giữa các máy.
+ * Mở trực tiếp bằng file vẫn dùng localStorage để chạy bản demo ngoại tuyến.
+ * Các trang dùng chung API LiveTube.store.
  *
  * Mô hình bình luận:
  *   { id, name, text, ts, color, role: 'viewer'|'owner',
@@ -24,7 +23,12 @@
   const MAX_COMMENTS = 200;
   const COLORS = ['#e48b68', '#547dc2', '#8b66b2', '#4d9b81', '#cb718e', '#be9851', '#6974d8', '#d1665f'];
 
-  const VIEWER = { name: 'Minh Anh', color: '#6974d8' };
+  const VIEWER = { name: '', color: '#6974d8' };
+  try {
+    VIEWER.name = localStorage.getItem('livetube.viewerName') || '';
+  } catch (error) {
+    console.error('Không đọc được tên người xem đã lưu:', error);
+  }
   const OWNER = { name: 'Đi Đây Đó', color: '#d93025' };
 
   const defaultSettings = () => ({
@@ -117,11 +121,56 @@
     if (!event.key || event.key.startsWith('livetube.')) emit();
   });
 
+  const remoteEnabled = location.protocol === 'http:' || location.protocol === 'https:';
+  let remoteReady = Promise.resolve();
+  let remoteVersion = -1;
+
+  function applyRemoteState(state) {
+    if (!state) return;
+    if (Number.isInteger(state.version) && state.version < remoteVersion) return;
+    if (Number.isInteger(state.version)) remoteVersion = state.version;
+    localStorage.setItem(KEYS.comments, JSON.stringify(state.comments));
+    localStorage.setItem(KEYS.stream, JSON.stringify(state.stream));
+    localStorage.setItem(KEYS.settings, JSON.stringify(state.settings));
+    emit();
+  }
+
+  async function postAction(action) {
+    if (!remoteEnabled) return;
+    try {
+      await remoteReady;
+      const response = await fetch('/api/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(action)
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Máy chủ từ chối thao tác.');
+      applyRemoteState(result);
+    } catch (error) {
+      console.error('Không đồng bộ được với máy chủ:', error);
+      LiveTube.toast('Không thể đồng bộ với máy chủ livestream.');
+    }
+  }
+
   /* ---------- API ---------- */
   const store = {
-    VIEWER, OWNER, COLORS,
+    VIEWER, OWNER, COLORS, isRemote: remoteEnabled,
 
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+
+    setViewerName(name) {
+      const normalized = String(name).trim();
+      if (!normalized || normalized.length > 40) return false;
+      VIEWER.name = normalized;
+      try {
+        localStorage.setItem('livetube.viewerName', normalized);
+      } catch (error) {
+        console.error('Không lưu được tên người xem:', error);
+      }
+      emit();
+      return true;
+    },
 
     /* bình luận */
     getComments() { return read(KEYS.comments, seedComments); },
@@ -133,24 +182,36 @@
         color: color || COLORS[Math.floor(Math.random() * COLORS.length)]
       };
       write(KEYS.comments, this.getComments().concat(comment).slice(-MAX_COMMENTS));
+      postAction({ type: 'addComment', comment, demo: remoteEnabled && status === 'held' });
       return comment;
     },
     setStatus(id, status) {
       const list = this.getComments().map((c) => (c.id === id ? { ...c, status } : c));
       write(KEYS.comments, list);
+      postAction({ type: 'setStatus', id, status });
       if (status !== 'visible' && this.getStream().pinnedId === id) this.updateStream({ pinnedId: null });
     },
 
     /* thông tin livestream, like, đăng ký, ghim */
     getStream() { return read(KEYS.stream, seedStream); },
-    updateStream(patch) { write(KEYS.stream, { ...this.getStream(), ...patch }); },
+    updateStream(patch) {
+      write(KEYS.stream, { ...this.getStream(), ...patch });
+      postAction({ type: 'updateStream', patch });
+    },
     toggleLike() {
       const s = this.getStream();
-      this.updateStream({ viewerLiked: !s.viewerLiked, likes: s.likes + (s.viewerLiked ? -1 : 1) });
+      write(KEYS.stream, { ...s, viewerLiked: !s.viewerLiked, likes: s.likes + (s.viewerLiked ? -1 : 1) });
+      postAction({ type: 'toggleLike' });
+    },
+    toggleSubscribe() {
+      const s = this.getStream();
+      write(KEYS.stream, { ...s, subscribed: !s.subscribed });
+      postAction({ type: 'toggleSubscribe' });
     },
     togglePin(id) {
       const s = this.getStream();
-      this.updateStream({ pinnedId: s.pinnedId === id ? null : id });
+      write(KEYS.stream, { ...s, pinnedId: s.pinnedId === id ? null : id });
+      postAction({ type: 'togglePin', id });
     },
 
     /* cấu hình bộ lọc (chỉ lưu – chưa áp dụng, xem docs/FILTER-DESIGN.md) */
@@ -164,7 +225,10 @@
         banned: saved.banned || []
       };
     },
-    saveSettings(settings) { write(KEYS.settings, settings); },
+    saveSettings(settings) {
+      write(KEYS.settings, settings);
+      postAction({ type: 'saveSettings', settings });
+    },
 
     /* người dùng bị chặn */
     isBanned(name) { return this.getSettings().banned.some((b) => b.name === name); },
@@ -173,18 +237,69 @@
       if (!settings.banned.some((b) => b.name === name)) settings.banned.push({ name, at: Date.now() });
       write(KEYS.settings, settings, false);
       write(KEYS.comments, this.getComments().map((c) => (c.name === name ? { ...c, status: 'removed' } : c)));
+      postAction({ type: 'ban', name });
     },
     unban(name) {
       const settings = this.getSettings();
       settings.banned = settings.banned.filter((b) => b.name !== name);
-      this.saveSettings(settings);
+      write(KEYS.settings, settings);
+      postAction({ type: 'unban', name });
     },
 
     reset() {
       Object.values(KEYS).forEach((key) => localStorage.removeItem(key));
       emit();
+      if (remoteEnabled) postAction({
+        type: 'reset',
+        state: { comments: seedComments(), stream: seedStream(), settings: defaultSettings() }
+      });
     }
   };
 
   LiveTube.store = store;
+
+  if (remoteEnabled) {
+    const initialState = () => ({
+      comments: read(KEYS.comments, seedComments),
+      stream: read(KEYS.stream, seedStream),
+      settings: store.getSettings()
+    });
+    remoteReady = fetch('/api/state')
+      .then((response) => {
+        if (!response.ok) throw new Error(`Máy chủ trả về ${response.status}.`);
+        return response.json();
+      })
+      .then(async (state) => {
+        if (state) {
+          applyRemoteState(state);
+          return;
+        }
+        const response = await fetch('/api/bootstrap', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ state: initialState() })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Không thể khởi tạo dữ liệu livestream.');
+        applyRemoteState(result);
+      })
+      .catch((error) => {
+        console.error('Không kết nối được máy chủ livestream:', error);
+        LiveTube.toast('Không kết nối được máy chủ. Hãy kiểm tra server và tải lại trang.');
+        throw error;
+      });
+    remoteReady.catch(() => {});
+
+    const events = new EventSource('/api/events');
+    events.addEventListener('message', (event) => {
+      try {
+        applyRemoteState(JSON.parse(event.data));
+      } catch (error) {
+        console.error('Không đọc được dữ liệu livestream nhận từ máy chủ:', error);
+      }
+    });
+    events.addEventListener('error', () => {
+      LiveTube.toast('Mất kết nối thời gian thực; đang thử kết nối lại…');
+    });
+  }
 })(window);
