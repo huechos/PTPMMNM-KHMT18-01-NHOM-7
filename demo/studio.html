@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quản lý livestream – LiveTube Studio</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/studio.css">
+</head>
+<body class="studio-page">
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="LiveTube – trang chủ">
+      <span class="brand-mark"><span></span></span>
+      <span>Live<span class="brand-accent">Tube</span></span>
+      <span class="studio-label">Studio</span>
+    </a>
+    <div class="studio-top-title">Phòng điều khiển trực tiếp</div>
+    <div class="topbar-actions">
+      <a class="pill-link" href="index.html" target="_blank" rel="noopener">↗ Xem livestream</a>
+      <span class="avatar avatar-studio" title="Đi Đây Đó (chủ kênh)">Đ</span>
+    </div>
+  </header>
+
+  <div class="studio-shell">
+    <aside class="studio-sidebar">
+      <div class="studio-channel">
+        <div class="channel-avatar">⛰</div>
+        <div><strong>Đi Đây Đó</strong><span>Kênh của bạn</span></div>
+      </div>
+      <nav class="studio-nav" aria-label="Điều hướng Studio">
+        <a class="studio-nav-item" href="#overview" data-view="overview"><span class="nav-ico">▦</span>Tổng quan</a>
+        <a class="studio-nav-item" href="#chat" data-view="chat"><span class="nav-ico">▤</span>Trò chuyện trực tiếp<b class="nav-badge" id="nav-held" hidden>0</b></a>
+        <a class="studio-nav-item" href="#filters" data-view="filters"><span class="nav-ico">⛨</span>Bộ lọc bình luận</a>
+        <a class="studio-nav-item" href="#banned" data-view="banned"><span class="nav-ico">⊘</span>Người dùng bị chặn</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <span class="live-status"><i></i> Đang phát trực tiếp</span>
+        <span class="sidebar-stream-title" id="side-title"></span>
+      </div>
+    </aside>
+
+    <main class="studio-main">
+      <!-- ================= TỔNG QUAN ================= -->
+      <section class="view" id="view-overview">
+        <div class="studio-heading">
+          <div>
+            <div class="breadcrumb">Kênh của bạn <span>/</span> Livestream</div>
+            <h1>Tổng quan</h1>
+            <p>Theo dõi buổi phát sóng và giữ cho cuộc trò chuyện luôn tích cực.</p>
+          </div>
+          <div class="heading-live"><i></i> ĐANG PHÁT · <span id="elapsed">00:00:00</span></div>
+        </div>
+
+        <div class="stats-grid">
+          <article class="stat-card"><span class="stat-label">Người xem hiện tại</span><strong id="stat-viewers">0</strong><span class="stat-hint positive">↑ 12% so với 10 phút trước</span></article>
+          <article class="stat-card"><span class="stat-label">Lượt thích</span><strong id="stat-likes">0</strong><span class="stat-hint">Trong buổi phát này</span></article>
+          <article class="stat-card"><span class="stat-label">Tin nhắn đang hiển thị</span><strong id="stat-visible">0</strong><span class="stat-hint">Người xem đang thấy</span></article>
+          <a class="stat-card stat-link" href="#chat" id="stat-held-card"><span class="stat-label">Chờ xem xét</span><strong id="stat-held">0</strong><span class="stat-hint warn" id="stat-held-hint">Không có gì cần xử lý</span></a>
+        </div>
+
+        <div class="two-col">
+          <article class="panel">
+            <div class="panel-heading"><div><h2>Thông tin livestream</h2><p>Thay đổi sẽ hiện ngay trên trang xem.</p></div></div>
+            <div class="panel-body">
+              <div class="mini-player"><div class="mini-mountain"></div><span class="mini-live">● TRỰC TIẾP</span></div>
+              <form id="stream-form" class="stack">
+                <label class="field"><span>Tiêu đề</span><input id="field-title" maxlength="100" required></label>
+                <label class="field"><span>Mô tả</span><textarea id="field-desc" rows="3" maxlength="300"></textarea></label>
+                <div class="form-actions"><button class="btn btn-primary" type="submit">Lưu thay đổi</button></div>
+              </form>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-heading"><div><h2>Luồng kiểm duyệt dự kiến</h2><p>Mỗi bình luận đi qua các bước này (làm ở phần 2).</p></div><span class="chip-demo">DEMO</span></div>
+            <div class="panel-body">
+              <ol class="pipeline">
+                <li><b>1</b><div><strong>Người xem gửi bình luận</strong><span>Backend nhận tin nhắn</span></div></li>
+                <li><b>2</b><div><strong>Chuẩn hoá nội dung</strong><span>Bỏ dấu, ký tự lạ, khoảng trắng thừa</span></div></li>
+                <li><b>3</b><div><strong>Chạy 3 bộ lọc</strong><span>Link lạ · Spam · Từ ngữ</span></div></li>
+                <li><b>4</b><div><strong>Quyết định</strong><span>Hiển thị · Giữ lại chờ duyệt · Ẩn</span></div></li>
+              </ol>
+              <a class="text-link" href="#filters">Cấu hình bộ lọc →</a>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ================= TRÒ CHUYỆN ================= -->
+      <section class="view" id="view-chat">
+        <div class="studio-heading">
+          <div>
+            <div class="breadcrumb">Kênh của bạn <span>/</span> Livestream</div>
+            <h1>Trò chuyện trực tiếp</h1>
+            <p>Xem tin nhắn mới, duyệt tin bị giữ lại và xử lý người dùng vi phạm.</p>
+          </div>
+        </div>
+
+        <div class="chat-grid">
+          <article class="panel moderation-panel">
+            <div class="tabs" role="tablist">
+              <button class="tab is-active" role="tab" data-tab="all" type="button">Tất cả <b id="tab-all">0</b></button>
+              <button class="tab" role="tab" data-tab="held" type="button">Chờ xem xét <b id="tab-held" class="b-warn">0</b></button>
+              <button class="tab" role="tab" data-tab="removed" type="button">Đã xoá <b id="tab-removed">0</b></button>
+            </div>
+            <div class="moderation-toolbar">
+              <label class="filter-search">
+                <span>⌕</span>
+                <input id="message-search" type="search" placeholder="Tìm theo tên hoặc nội dung…" aria-label="Tìm trong cuộc trò chuyện">
+              </label>
+            </div>
+            <div class="moderation-messages" id="moderation-messages" aria-live="polite"></div>
+          </article>
+
+          <div class="side-col">
+            <article class="panel">
+              <div class="panel-heading compact"><div><h2>Tin nhắn đã ghim</h2></div></div>
+              <div class="panel-body" id="pinned-box"></div>
+            </article>
+            <article class="panel demo-tools">
+              <div class="panel-heading compact"><div><h2>Công cụ demo</h2><p>Tạo bình luận mẫu để xem giao diện kiểm duyệt.</p></div><span class="chip-demo">DEMO</span></div>
+              <div class="panel-body">
+                <div class="demo-buttons">
+                  <button class="btn" type="button" data-demo="normal">＋ Bình luận bình thường</button>
+                  <button class="btn" type="button" data-demo="link">＋ Bình luận chứa link lạ</button>
+                  <button class="btn" type="button" data-demo="spam">＋ Bình luận spam</button>
+                  <button class="btn" type="button" data-demo="word">＋ Bình luận có từ bị chặn</button>
+                  <button class="btn btn-ghost" type="button" id="reset-demo">↺ Đặt lại dữ liệu mẫu</button>
+                </div>
+                <p class="note">Các bình luận "bị giữ lại" ở đây được gắn nhãn thủ công. Việc tự động phát hiện sẽ làm ở phần 2.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= BỘ LỌC ================= -->
+      <section class="view" id="view-filters">
+        <div class="studio-heading">
+          <div>
+            <div class="breadcrumb">Kênh của bạn <span>/</span> Livestream</div>
+            <h1>Bộ lọc bình luận</h1>
+            <p>Chọn cách hệ thống xử lý bình luận rác. Cấu hình được lưu tự động.</p>
+          </div>
+        </div>
+        <div class="demo-banner"><span>ⓘ</span> Bản demo: cấu hình được lưu nhưng <b>chưa tự động lọc</b> bình luận. Logic lọc sẽ được kết nối ở phần 2 (xem <code>docs/FILTER-DESIGN.md</code>).</div>
+
+        <div class="filters-grid">
+          <!-- LINK -->
+          <article class="panel filter-card" data-card="link">
+            <div class="filter-head">
+              <span class="option-icon i-link">↗</span>
+              <div class="filter-title"><h2>Lọc đường liên kết lạ</h2><p>Giữ lại tin nhắn chứa link chưa được tin cậy.</p></div>
+              <label class="switch"><input type="checkbox" data-path="link.enabled" aria-label="Bật lọc link lạ"><span></span></label>
+            </div>
+            <div class="filter-body">
+              <fieldset class="seg" aria-label="Chế độ lọc link">
+                <label><input type="radio" name="link-mode" value="whitelist" data-path="link.mode"><span>Chỉ cho phép domain tin cậy</span></label>
+                <label><input type="radio" name="link-mode" value="all" data-path="link.mode"><span>Giữ lại mọi link</span></label>
+              </fieldset>
+              <div class="sub" data-show-when="link.mode=whitelist">
+                <div class="sub-head"><strong>Domain tin cậy</strong></div>
+                <div class="chips" id="chips-whitelist"></div>
+                <form class="inline-form" id="form-whitelist"><input placeholder="vd: facebook.com" maxlength="60" aria-label="Thêm domain tin cậy"><button class="btn" type="submit">Thêm</button></form>
+              </div>
+              <div class="checks">
+                <label class="check"><input type="checkbox" data-path="link.rules.shortened"><span>Link rút gọn <small>bit.ly, tinyurl, cutt.ly…</small></span></label>
+                <label class="check"><input type="checkbox" data-path="link.rules.obfuscated"><span>Link che giấu <small>"abc . com", "abc[chấm]com", hxxp://</small></span></label>
+              </div>
+            </div>
+          </article>
+
+          <!-- SPAM -->
+          <article class="panel filter-card" data-card="spam">
+            <div class="filter-head">
+              <span class="option-icon i-spam">⟳</span>
+              <div class="filter-title"><h2>Lọc tin nhắn spam</h2><p>Phát hiện nội dung lặp lại hoặc gửi dồn dập.</p></div>
+              <label class="switch"><input type="checkbox" data-path="spam.enabled" aria-label="Bật lọc spam"><span></span></label>
+            </div>
+            <div class="filter-body">
+              <div class="sub-head"><strong>Độ nhạy</strong></div>
+              <fieldset class="seg" aria-label="Độ nhạy lọc spam">
+                <label><input type="radio" name="spam-level" value="low" data-path="spam.level"><span>Thấp</span></label>
+                <label><input type="radio" name="spam-level" value="medium" data-path="spam.level"><span>Vừa</span></label>
+                <label><input type="radio" name="spam-level" value="high" data-path="spam.level"><span>Cao</span></label>
+              </fieldset>
+              <p class="note" id="spam-level-note"></p>
+              <div class="checks">
+                <label class="check"><input type="checkbox" data-path="spam.rules.repeated"><span>Tin nhắn lặp lại <small>cùng nội dung hoặc gần giống nhau</small></span></label>
+                <label class="check"><input type="checkbox" data-path="spam.rules.stretched"><span>Ký tự kéo dài <small>"aaaaaaa", "hayyyyyyy", emoji lặp</small></span></label>
+                <label class="check"><input type="checkbox" data-path="spam.rules.caps"><span>VIẾT HOA TOÀN BỘ <small>tin nhắn dài toàn chữ in hoa</small></span></label>
+                <label class="check"><input type="checkbox" data-path="spam.rules.flood"><span>Gửi quá nhanh <small>nhiều tin trong vài giây từ một người</small></span></label>
+              </div>
+            </div>
+          </article>
+
+          <!-- TỪ NGỮ -->
+          <article class="panel filter-card" data-card="words">
+            <div class="filter-head">
+              <span class="option-icon i-word">Aa</span>
+              <div class="filter-title"><h2>Lọc từ ngữ không phù hợp</h2><p>Xử lý bình luận chứa từ khoá bị chặn.</p></div>
+              <label class="switch"><input type="checkbox" data-path="words.enabled" aria-label="Bật lọc từ ngữ"><span></span></label>
+            </div>
+            <div class="filter-body">
+              <label class="field"><span>Khi phát hiện từ bị chặn</span>
+                <select data-path="words.action">
+                  <option value="hold">Giữ lại để tôi xem xét</option>
+                  <option value="hide">Ẩn luôn, không cần duyệt</option>
+                </select>
+              </label>
+              <div class="checks">
+                <label class="check"><input type="checkbox" data-path="words.variants"><span>Nhận diện biến thể <small>không dấu, "k1ếm t1ền", chèn dấu chấm</small></span></label>
+              </div>
+              <div class="sub">
+                <div class="sub-head"><strong>Từ khoá bị chặn</strong><span class="count" id="words-count"></span></div>
+                <div class="chips" id="chips-words"></div>
+                <form class="inline-form" id="form-words"><input placeholder="Nhập từ hoặc cụm từ" maxlength="40" aria-label="Thêm từ khoá bị chặn"><button class="btn" type="submit">Thêm</button></form>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ================= BỊ CHẶN ================= -->
+      <section class="view" id="view-banned">
+        <div class="studio-heading">
+          <div>
+            <div class="breadcrumb">Kênh của bạn <span>/</span> Livestream</div>
+            <h1>Người dùng bị chặn</h1>
+            <p>Những người này không thể bình luận trong livestream của bạn.</p>
+          </div>
+        </div>
+        <article class="panel"><div id="banned-list"></div></article>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/dom.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/studio.js"></script>
+</body>
+</html>

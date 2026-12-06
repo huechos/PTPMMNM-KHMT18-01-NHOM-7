@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đang phát trực tiếp – LiveTube</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/watch.css">
+</head>
+<body class="watch-page">
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="LiveTube – trang chủ">
+      <span class="brand-mark"><span></span></span>
+      <span>Live<span class="brand-accent">Tube</span></span>
+    </a>
+    <div class="searchbar" role="search">
+      <input type="search" aria-label="Tìm kiếm" placeholder="Tìm kiếm">
+      <button class="search-button" type="button" aria-label="Tìm">⌕</button>
+    </div>
+    <div class="topbar-actions">
+      <a class="pill-link" href="studio.html">Quản lý kênh</a>
+      <span class="avatar avatar-viewer" title="Minh Anh (người xem)">M</span>
+    </div>
+  </header>
+
+  <main class="watch-layout">
+    <section class="video-column" aria-label="Livestream">
+      <div class="video-player">
+        <div class="player-scene">
+          <div class="sun-glow"></div>
+          <div class="mountain mountain-back"></div>
+          <div class="mountain mountain-front"></div>
+          <div class="scene-caption">
+            <span class="scene-eyebrow">LIVE FROM VIETNAM</span>
+            <strong>CHẠM MÂY<br>FANSIPAN</strong>
+            <span>Hành trình lên nóc nhà Đông Dương</span>
+          </div>
+          <div class="hearts" id="hearts" aria-hidden="true"></div>
+          <div class="player-controls">
+            <button type="button" class="player-control" aria-label="Phát / tạm dừng">Ⅱ</button>
+            <span class="player-live"><i></i> TRỰC TIẾP</span>
+            <span class="player-spacer"></span>
+            <span class="player-view-count">◉ <span id="player-viewers">1.284</span></span>
+            <button type="button" class="player-control" aria-label="Âm lượng">◖</button>
+            <button type="button" class="player-control" aria-label="Toàn màn hình">⛶</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="video-details">
+        <h1 id="stream-title">Đang tải…</h1>
+        <div class="channel-row">
+          <div class="channel-identity">
+            <div class="channel-avatar">⛰</div>
+            <div class="channel-text">
+              <strong>Đi Đây Đó <span class="verified" title="Đã xác minh">✓</span></strong>
+              <span id="subscriber-count">128 N người đăng ký</span>
+            </div>
+          </div>
+          <button type="button" class="subscribe-button" id="subscribe-button">Đăng ký</button>
+          <div class="video-actions">
+            <button type="button" class="action-button" id="like-button" aria-pressed="false">
+              <span class="like-icon">♡</span><span id="like-count">0</span>
+            </button>
+            <span class="action-divider"></span>
+            <button type="button" class="action-button" id="dislike-button" aria-pressed="false" aria-label="Không thích">♧</button>
+          </div>
+          <button type="button" class="action-button share-button" id="share-button">↗ <span>Chia sẻ</span></button>
+        </div>
+        <div class="description-card">
+          <strong><span id="viewer-line">1.284 người đang xem</span> · <span id="started-line">Đã phát trực tiếp 38 phút trước</span></strong>
+          <p id="stream-description"></p>
+        </div>
+      </div>
+    </section>
+
+    <aside class="chat-panel" id="chat-panel" aria-label="Trò chuyện trực tiếp">
+      <div class="chat-header">
+        <div>
+          <h2>Trò chuyện trực tiếp</h2>
+          <span class="chat-subtitle"><i></i> Mọi người đều có thể trò chuyện</span>
+        </div>
+        <span class="chat-count" id="chat-count" title="Số tin nhắn đang hiển thị">0</span>
+      </div>
+
+      <div class="pinned" id="pinned" hidden>
+        <span class="pinned-label">📌 Được ghim bởi Đi Đây Đó</span>
+        <div class="pinned-text" id="pinned-text"></div>
+      </div>
+
+      <div class="chat-notice">
+        <span class="notice-icon">✦</span>
+        <p>Chào mừng bạn đến với buổi livestream! Hãy trò chuyện văn minh và cùng nhau tận hưởng nhé 💛</p>
+      </div>
+
+      <div class="messages" id="messages" aria-live="polite"></div>
+      <button type="button" class="jump-latest" id="jump-latest" hidden>↓ Tin nhắn mới</button>
+
+      <div class="chat-compose">
+        <div class="composer-user"><span class="avatar avatar-small">M</span><span>Đang bình luận với tên <strong>Minh Anh</strong></span></div>
+        <form id="comment-form" autocomplete="off">
+          <label class="sr-only" for="comment-input">Viết bình luận</label>
+          <input id="comment-input" maxlength="200" placeholder="Trò chuyện…" required>
+          <button type="button" class="emoji-button" id="emoji-toggle" aria-label="Chọn biểu tượng cảm xúc">☺</button>
+          <button type="submit" class="send-button" aria-label="Gửi bình luận">➤</button>
+        </form>
+        <div class="emoji-tray" id="emoji-tray" hidden></div>
+        <div class="composer-meta">
+          <span>Hãy bảo vệ quyền riêng tư và tuân thủ Nguyên tắc cộng đồng.</span>
+          <span id="char-count">0/200</span>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="js/dom.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/viewer.js"></script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+/* Thành phần dùng chung cho cả 2 trang */
+:root {
+  --red: #e62117;
+  --red-dark: #c4160d;
+  --text: #0f0f0f;
+  --text-2: #606060;
+  --muted: #8a8f98;
+  --border: #e5e7eb;
+  --bg-soft: #f2f2f2;
+  --green: #1e9e63;
+  --amber: #b26a00;
+  --amber-bg: #fff6e0;
+  --blue: #1a73e8;
+  font-family: Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  color: var(--text);
+  background: #fff;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Topbar */
+.topbar { height: 60px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 20px; letter-spacing: -.8px; white-space: nowrap; }
+.brand-accent { color: var(--red); }
+.brand-mark { width: 29px; height: 21px; border-radius: 7px; background: var(--red); display: grid; place-items: center; }
+.brand-mark span { border: 5px solid transparent; border-left: 8px solid #fff; border-right: 0; margin-left: 2px; }
+.topbar-actions { display: flex; align-items: center; gap: 14px; }
+.pill-link { padding: 9px 15px; border: 1px solid #d9dce0; border-radius: 20px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.pill-link:hover { background: var(--bg-soft); }
+.avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; flex: none; }
+.avatar-viewer { background: #6974d8; }
+.avatar-studio { background: var(--red); }
+.avatar-small { width: 22px; height: 22px; font-size: 11px; background: #6974d8; }
+
+.channel-avatar { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #5d89a0, #274a5c); color: #fff; font-size: 20px; flex: none; }
+.badge-owner { display: inline-block; margin: 0 6px; padding: 1px 7px; border-radius: 9px; background: #6b7280; color: #fff; font-size: 11px; font-weight: 600; vertical-align: 1px; }
+
+/* Toast */
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); background: #202124; color: #fff; padding: 11px 20px; border-radius: 8px; font-size: 14px; opacity: 0; pointer-events: none; transition: .22s; z-index: 100; max-width: 90vw; }
+.toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+
+/* Cảnh nền phát trực tiếp (thay cho video thật) */
+.mountain { position: absolute; bottom: 0; left: 0; right: 0; }

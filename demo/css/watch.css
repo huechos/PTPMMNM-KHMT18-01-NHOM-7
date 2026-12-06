@@ -1,0 +1,99 @@
+/* Trang xem livestream */
+.searchbar { flex: 1; max-width: 480px; height: 40px; display: flex; border: 1px solid #ccc; border-radius: 20px; overflow: hidden; margin: 0 auto; }
+.searchbar input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 0 16px; background: transparent; }
+.search-button { width: 56px; border: 0; border-left: 1px solid #ccc; background: #f8f8f8; font-size: 22px; color: #555; }
+
+.watch-layout { max-width: 1600px; margin: 22px auto 48px; padding: 0 24px; display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 24px; align-items: start; }
+.video-column { min-width: 0; }
+
+.video-player { width: 100%; border-radius: 12px; overflow: hidden; background: #111; aspect-ratio: 16 / 9; }
+.player-scene { position: relative; height: 100%; background: linear-gradient(180deg, #f0be7c 0%, #d58664 36%, #45606b 68%, #122b35 100%); overflow: hidden; }
+.sun-glow { position: absolute; width: 18%; aspect-ratio: 1; left: 62%; top: 14%; border-radius: 50%; background: #ffdda0; box-shadow: 0 0 70px 28px rgba(255, 221, 160, .55); }
+.mountain-back { height: 38%; background: #3c5560; clip-path: polygon(0 100%, 0 62%, 18% 38%, 32% 55%, 52% 20%, 70% 50%, 85% 34%, 100% 58%, 100% 100%); opacity: .85; }
+.mountain-front { height: 26%; background: #15303a; clip-path: polygon(0 100%, 0 55%, 22% 30%, 40% 60%, 62% 25%, 80% 55%, 100% 35%, 100% 100%); }
+.scene-caption { position: absolute; left: 6%; top: 18%; display: grid; gap: 8px; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+.scene-caption strong { font-size: clamp(22px, 4vw, 52px); line-height: 1.02; letter-spacing: -1px; }
+.scene-caption span { font-size: clamp(10px, 1.1vw, 15px); }
+.scene-eyebrow { letter-spacing: .2em; font-weight: 700; opacity: .9; }
+.player-controls { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 22px 16px 10px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.6)); font-size: 13px; font-weight: 600; }
+.player-control { border: 0; background: none; color: #fff; font-size: 18px; padding: 4px 6px; }
+.player-live { display: inline-flex; align-items: center; gap: 6px; }
+.player-live i, .live-status i, .heading-live i, .chat-subtitle i { width: 8px; height: 8px; border-radius: 50%; background: var(--red); display: inline-block; }
+.player-spacer { flex: 1; }
+
+.hearts { position: absolute; right: 0; bottom: 50px; width: 90px; height: 55%; pointer-events: none; }
+.heart { position: absolute; bottom: 0; color: #ff3d5a; font-size: 26px; animation: float-up 2s ease-out forwards; }
+@keyframes float-up { from { transform: translateY(0) scale(.6); opacity: 1; } to { transform: translateY(-190px) scale(1.3); opacity: 0; } }
+
+.video-details h1 { margin: 14px 0 10px; font-size: 20px; line-height: 1.35; font-weight: 700; }
+.channel-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.channel-identity { display: flex; align-items: center; gap: 12px; margin-right: 8px; }
+.channel-text { display: grid; line-height: 1.3; }
+.channel-text strong { font-size: 16px; }
+.channel-text span { font-size: 12px; color: var(--text-2); }
+.verified { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: #909090; color: #fff; font-size: 9px; vertical-align: 1px; }
+.subscribe-button { height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: #0f0f0f; color: #fff; font-weight: 600; font-size: 14px; }
+.subscribe-button.subscribed { background: var(--bg-soft); color: #0f0f0f; }
+.video-actions { display: flex; align-items: center; margin-left: auto; background: var(--bg-soft); border-radius: 18px; }
+.action-button { height: 36px; padding: 0 16px; border: 0; background: var(--bg-soft); border-radius: 18px; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.action-button:hover { background: #e5e5e5; }
+.video-actions .action-button { background: transparent; }
+.video-actions .action-button:first-child { border-radius: 18px 0 0 18px; }
+.video-actions .action-button:last-child { border-radius: 0 18px 18px 0; }
+.action-button.is-active { color: var(--blue); }
+.like-icon { font-size: 18px; }
+.action-divider { width: 1px; height: 24px; background: #ccc; }
+
+.description-card { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--bg-soft); font-size: 14px; }
+.description-card p { margin: 6px 0 0; line-height: 1.5; white-space: pre-line; }
+
+/* Khung chat */
+.chat-panel { position: sticky; top: 80px; height: calc(100vh - 100px); min-height: 520px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden; }
+.chat-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.chat-header h2 { margin: 0; font-size: 16px; }
+.chat-subtitle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); margin-top: 3px; }
+.chat-subtitle i { background: var(--green); }
+.chat-count { font-size: 12px; padding: 3px 9px; border-radius: 10px; background: var(--bg-soft); color: var(--text-2); font-weight: 600; }
+.pinned { padding: 9px 14px; background: #f7f7f7; border-bottom: 1px solid var(--border); font-size: 13px; }
+.pinned-label { font-size: 11px; font-weight: 700; color: var(--text-2); }
+.pinned-text { margin-top: 3px; line-height: 1.4; overflow-wrap: anywhere; }
+.chat-notice { display: flex; gap: 10px; margin: 10px 12px 0; padding: 9px 12px; border-radius: 8px; background: #f2f6ff; color: #374151; font-size: 12px; line-height: 1.45; }
+.chat-notice p { margin: 0; }
+.notice-icon { color: var(--blue); }
+
+.messages { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 14px; }
+.message { display: flex; gap: 10px; padding: 5px 0; font-size: 13px; line-height: 1.4; }
+.message.is-new { animation: pop-in .25s ease-out; }
+@keyframes pop-in { from { opacity: 0; transform: translateY(6px); } }
+.message-avatar { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 700; flex: none; margin-top: 1px; }
+.message-body { min-width: 0; }
+.message-name { color: var(--text-2); font-weight: 600; }
+.message.is-owner .message-name { color: #fff; background: var(--red); padding: 1px 6px; border-radius: 9px; }
+.message-time { margin-left: 6px; font-size: 11px; color: #9aa0a6; }
+.message-text { overflow-wrap: anywhere; }
+.jump-latest { align-self: center; margin: -34px 0 8px; position: relative; z-index: 2; border: 0; border-radius: 16px; padding: 6px 14px; background: #202124; color: #fff; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+
+.chat-compose { border-top: 1px solid var(--border); padding: 10px 14px 12px; }
+.composer-user { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); margin-bottom: 8px; }
+.chat-compose form { display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 14px; border-radius: 20px; background: var(--bg-soft); border: 1px solid transparent; }
+.chat-compose form:focus-within { border-color: var(--blue); background: #fff; }
+.chat-compose input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; padding: 8px 0; font-size: 14px; }
+.emoji-button, .send-button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; font-size: 18px; color: var(--text-2); }
+.emoji-button:hover, .send-button:hover { background: #e5e5e5; }
+.send-button { color: var(--blue); font-size: 15px; }
+.emoji-tray { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 8px; }
+.emoji-tray button { border: 0; background: none; font-size: 20px; width: 34px; height: 34px; border-radius: 8px; }
+.emoji-tray button:hover { background: var(--bg-soft); }
+.composer-meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 7px; font-size: 11px; color: var(--muted); }
+
+@media (max-width: 1050px) {
+  .watch-layout { grid-template-columns: 1fr; padding: 0 16px; }
+  .chat-panel { position: static; height: 600px; }
+  .searchbar { display: none; }
+}
+@media (max-width: 560px) {
+  .topbar { padding: 0 12px; }
+  .pill-link { padding: 8px 11px; }
+  .watch-layout { padding: 0 8px; margin-top: 12px; }
+  .video-actions { margin-left: 0; }
+}
