@@ -1,71 +1,79 @@
 # LiveTube – demo livestream
 
-Demo trang livestream kiểu YouTube gồm **trang xem livestream** và **trang quản lý kênh**.
-Server Node.js tích hợp phục vụ hai trang và đồng bộ bình luận, trạng thái duyệt,
-thông tin livestream và cấu hình giữa các thiết bị bằng Server-Sent Events.
+LiveTube là ứng dụng demo giao diện livestream, gồm trang xem dành cho người xem và trang Studio dành cho chủ kênh. Khi chạy qua Node.js, ứng dụng dùng Server-Sent Events (SSE) để đồng bộ bình luận, trạng thái kiểm duyệt, thông tin livestream và cấu hình giữa các trình duyệt kết nối cùng máy chủ.
 
-## Chạy thử
+> Khung video là hình minh hoạ tĩnh, không phát video hoặc âm thanh trực tiếp.
 
-1. Cài Node.js.
-2. Mở terminal tại thư mục `demo/` và chạy `npm start`.
-3. Server tự mở trang livestream và trang quản lý trong trình duyệt mặc định.
-   Nếu không tự mở, vào `http://localhost:3000` và `http://localhost:3000/studio.html`.
-4. Người xem kết nối cùng Radmin VPN mở địa chỉ IP Radmin được in trong terminal,
-   ví dụ `http://26.x.x.x:3000`.
+## Yêu cầu
 
-Máy chủ lắng nghe trên mọi giao diện mạng. Nếu máy khác không kết nối được, cho phép
-Node.js nhận kết nối đến trên Windows Firewall và kiểm tra hai máy đang cùng mạng Radmin VPN.
-Giữ cửa sổ terminal chạy trong suốt buổi livestream. Dữ liệu được lưu trong
-`.livetube-state.json` và giữ lại khi khởi động lại server.
+- Node.js đã được cài đặt.
+- Không cần cài thêm package.
 
-## Cấu trúc
+## Khởi chạy
 
+Mở terminal tại thư mục `demo/` và chạy:
+
+```bash
+npm start
 ```
+
+Trên Windows, server sẽ cố gắng mở trang người xem và trang Studio trong trình duyệt mặc định. Nếu không tự mở (hoặc đang dùng hệ điều hành khác), truy cập:
+
+- Trang người xem: <http://localhost:3000>
+- Studio: <http://localhost:3000/studio.html>
+
+Để người xem trong cùng mạng truy cập, dùng địa chỉ IP mạng được in trong terminal. Nếu dùng Radmin VPN, chọn địa chỉ có nhãn Radmin VPN, ví dụ `http://26.x.x.x:3000`.
+
+Server mặc định lắng nghe trên mọi giao diện mạng tại cổng `3000`. Giữ terminal chạy trong suốt buổi demo. Nếu thiết bị khác không kết nối được, kiểm tra chúng có cùng mạng và cho phép Node.js nhận kết nối qua Windows Firewall.
+
+Có thể tuỳ chỉnh máy chủ bằng biến môi trường:
+
+| Biến | Giá trị mặc định | Mục đích |
+|---|---|---|
+| `PORT` | `3000` | Cổng HTTP |
+| `HOST` | `0.0.0.0` | Địa chỉ máy chủ lắng nghe |
+| `OPEN_BROWSER` | Mở trình duyệt trên Windows | Đặt thành `0` để không tự mở trang |
+| `LIVETUBE_STATE_PATH` | `demo/.livetube-state.json` | Đường dẫn tệp lưu dữ liệu |
+
+## Chức năng
+
+### Trang người xem (`index.html`)
+
+- Xem thông tin buổi livestream minh hoạ, đăng ký kênh, thích và sao chép liên kết.
+- Gửi bình luận, chọn emoji và ghim tin nhắn được chủ kênh duyệt.
+- Nhập tên hiển thị; tên được lưu trong trình duyệt đang dùng.
+- Chỉ hiển thị bình luận có trạng thái được duyệt (`visible`).
+
+### Trang quản lý (`studio.html`)
+
+- Xem thống kê demo và chỉnh tiêu đề, mô tả livestream.
+- Tìm, duyệt, xoá, khôi phục, ghim bình luận và chặn/bỏ chặn người dùng.
+- Cấu hình các tuỳ chọn bộ lọc link, spam và từ khoá.
+- Tạo bình luận mẫu để thử giao diện kiểm duyệt hoặc đặt lại dữ liệu demo.
+
+## Lưu ý về dữ liệu và kiểm duyệt
+
+- Khi chạy bằng `npm start`, trạng thái được lưu trong `.livetube-state.json` và tiếp tục tồn tại sau khi khởi động lại server. Có thể đổi vị trí lưu bằng `LIVETUBE_STATE_PATH`.
+- Nếu mở các trang trực tiếp bằng file HTML, ứng dụng dùng `localStorage` của trình duyệt và không đồng bộ giữa các máy. Trang người xem sẽ tạo bình luận giả lập để minh hoạ hoạt động.
+- Khi chạy qua server, người xem truy cập bằng địa chỉ mạng có thể xem và gửi bình luận; các thay đổi được đồng bộ thời gian thực.
+- Studio và các thao tác quản lý chỉ dành cho máy đang chạy server (`localhost`). Các bộ lọc hiện chỉ lưu cấu hình, **chưa tự động áp dụng** vào bình luận. Bình luận chờ duyệt được tạo sẵn hoặc gắn nhãn bởi công cụ demo.
+- Đây là ứng dụng demo, chưa có đăng nhập, xác thực chủ kênh hoặc mã hoá HTTPS. Không triển khai trên mạng công cộng hoặc dùng với dữ liệu nhạy cảm.
+
+## Cấu trúc thư mục
+
+```text
 demo/
-├── server.js         HTTP server, API, đồng bộ thời gian thực và lưu dữ liệu
-├── package.json      Lệnh npm start (không cần cài package)
-├── index.html        Trang kênh livestream (người xem)
-├── studio.html       Trang quản lý kênh (chủ kênh)
+├── server.js         HTTP server, API, SSE và lưu trạng thái
+├── package.json      Lệnh npm start
+├── index.html        Trang xem livestream
+├── studio.html       Trang quản lý kênh
 ├── css/
-│   ├── base.css      Biến màu, topbar, avatar, toast dùng chung
-│   ├── watch.css     Giao diện trang xem live
-│   └── studio.css    Giao diện trang Studio
+│   ├── base.css      Kiểu dáng dùng chung
+│   ├── watch.css     Giao diện trang xem
+│   └── studio.css    Giao diện Studio
 └── js/
-    ├── dom.js        Tiện ích DOM (tạo phần tử an toàn, toast, định dạng số/giờ)
-    ├── store.js      Lớp dữ liệu (API server khi chạy qua npm start)
-    ├── viewer.js     Logic trang xem live
-    └── studio.js     Logic trang Studio
-docs/FILTER-DESIGN.md Nghiên cứu cách lọc link / spam / từ ngữ cho phần 2
+    ├── dom.js        Tiện ích DOM, thông báo và định dạng
+    ├── store.js      Lưu trữ cục bộ và giao tiếp với API
+    ├── viewer.js     Tương tác trang người xem
+    └── studio.js     Tương tác trang quản lý
 ```
-
-## Trang kênh livestream (`index.html`)
-
-* Khung video (cảnh mô phỏng), tiêu đề, kênh, **Đăng ký**, **Thích** (có hiệu ứng tim bay), Không thích, **Chia sẻ** (sao chép link).
-* **Khung chat trực tiếp**: gửi bình luận (đếm ký tự, chọn emoji), thấy ngay bình luận của người khác,
-  nút "↓ Tin nhắn mới", tin nhắn của **chủ kênh** có huy hiệu, **tin được ghim** hiện trên đầu khung chat.
-* Người xem tự nhập tên hiển thị; tên được lưu riêng trên trình duyệt của từng máy.
-* Chỉ hiển thị bình luận có trạng thái `visible`. Bình luận đang chờ duyệt hoặc đã xoá không hiện với người xem.
-* Khi mở trực tiếp bằng file, có người xem giả lập tự gửi bình luận. Khi chạy server, bình luận
-  được gửi bởi người dùng thực kết nối cùng server.
-
-## Trang quản lý (`studio.html`)
-
-| Mục | Chức năng |
-|---|---|
-| **Tổng quan** | Thống kê (người xem, lượt thích, tin nhắn, số tin chờ xem xét), sửa tiêu đề/mô tả live (hiện ngay trên trang xem), sơ đồ luồng kiểm duyệt |
-| **Trò chuyện trực tiếp** | Danh sách tin nhắn theo tab *Tất cả / Chờ xem xét / Đã xoá*, tìm kiếm, **Duyệt / Xoá / Khôi phục / Ghim / Chặn người dùng**, nhãn lý do (Link lạ, Spam, Từ ngữ) |
-| **Bộ lọc bình luận** | 3 bộ lọc bật/tắt được: **link lạ** (chế độ, domain tin cậy, link rút gọn/che giấu), **spam** (độ nhạy, 4 quy tắc), **từ ngữ** (hành động, nhận diện biến thể, danh sách từ khoá thêm/xoá) |
-| **Người dùng bị chặn** | Xem và bỏ chặn |
-
-**Công cụ demo** (ở mục Trò chuyện): bấm để tạo bình luận mẫu bình thường / chứa link / spam / từ bị chặn
-rồi thử Duyệt, Xoá, Chặn và xem trang người xem thay đổi ra sao.
-
-## Lưu ý về phạm vi demo
-
-* Mọi người truy cập cùng địa chỉ server sẽ thấy bình luận mới và thay đổi kiểm duyệt theo thời gian thực.
-  Trang quản lý chỉ truy cập được trên máy chủ qua `localhost`; người xem trên VPN chỉ xem và bình luận.
-* Đây vẫn là ứng dụng demo: chưa có đăng nhập hoặc mã hoá kết nối.
-  Tên hiển thị không phải tài khoản xác thực và người dùng có thể tự đổi tên.
-* Cấu hình bộ lọc **được lưu nhưng chưa tự động áp dụng**: bình luận mới gửi từ trang xem luôn hiện.
-  Các tin "bị giữ lại" trong demo là dữ liệu mẫu gắn nhãn thủ công. Cách lọc thật xem `docs/FILTER-DESIGN.md`.
-* Đặt lại dữ liệu: nút **Đặt lại dữ liệu mẫu** trong Studio.
