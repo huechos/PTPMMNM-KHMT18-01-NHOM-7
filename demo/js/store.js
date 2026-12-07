@@ -1,5 +1,5 @@
 /*
- * LiveTube – lớp dữ liệu của bản DEMO (PHẦN 1 – frontend).
+ * LiveTube – lớp dữ liệu của bản DEMO frontend + server.
  *
  * Khi chạy qua server, localStorage là cache còn API/SSE đồng bộ giữa các máy.
  * Mở trực tiếp bằng file vẫn dùng localStorage để chạy bản demo ngoại tuyến.
@@ -8,7 +8,7 @@
  * Mô hình bình luận:
  *   { id, name, text, ts, color, role: 'viewer'|'owner',
  *     status: 'visible' | 'held' | 'removed',
- *     flag:   null | 'link' | 'spam' | 'word',   // lý do bị giữ lại (do bộ lọc – phần 2)
+ *     flag:   null | 'link' | 'spam' | 'word',   // lý do bình luận bị giữ lại
  *     reason: string }
  */
 (function (global) {
@@ -93,6 +93,128 @@
     }));
   }
 
+  const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 'cutt.ly', 't.co', 'goo.gl', 'is.gd', 'rebrand.ly']);
+
+  function normalizeText(text) {
+    return String(text || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/0/g, 'o')
+      .replace(/[1!|]/g, 'i')
+      .replace(/3/g, 'e')
+      .replace(/4/g, 'a')
+      .replace(/5/g, 's')
+      .replace(/7/g, 't')
+      .replace(/hxxps?:\/\//g, 'http://')
+      .replace(/[\[\](){}<>._,+*~\-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function extractDomains(text) {
+    const domains = new Set();
+    const candidates = String(text).toLowerCase()
+      .match(/(?:https?:\/\/|www\.|hxxp:\/\/)?(?:[a-z0-9\u00a1-\uffff](?:[a-z0-9-\u00a1-\uffff]*[a-z0-9\u00a1-\uffff])?\.)+[a-z]{2,}(?::\d+)?(?:\/[^\s]*)?/gi) || [];
+    candidates.forEach((candidate) => {
+      const domain = candidate
+        .replace(/^hxxp:/i, 'http:')
+        .replace(/^https?:\/\//i, '')
+        .replace(/^www\./i, '')
+        .split(/[/:?#]/)[0]
+        .toLowerCase();
+      if (domain) domains.add(domain);
+    });
+    return [...domains];
+  }
+
+  function hasObfuscatedLink(text) {
+    const lower = String(text).toLowerCase();
+    return /hxxps?:\/\//i.test(lower)
+      || /(?:\b[a-z0-9-]+\s*(?:\[dot\]|\(dot\)|dot|cham|chấm)\s*[a-z]{2,}\b)/iu.test(lower)
+      || /(?:[a-z0-9-]+\s*[._]\s*[a-z]{2,})/i.test(lower);
+  }
+
+  function classifyComment(name, text, role = 'viewer') {
+    if (role === 'owner') return { status: 'visible', flag: null, reason: '' };
+    const settings = store.getSettings();
+    if (settings.banned.some((user) => user.name === name)) {
+      return { status: 'removed', flag: null, reason: 'Người dùng đã bị chủ kênh chặn' };
+    }
+
+    const link = settings.link;
+    if (link.enabled) {
+      const domains = extractDomains(text);
+      const shortened = domains.some((domain) => SHORTENERS.has(domain));
+      const offDomain = domains.some((domain) =>
+        !link.whitelist.some((trusted) => domain === trusted || domain.endsWith(`.${trusted}`)));
+      if ((link.mode === 'whitelist' && domains.length && offDomain)
+        || (link.mode === 'all' && domains.length)
+        || (link.rules.shortened && shortened)
+        || (link.rules.obfuscated && hasObfuscatedLink(text))) {
+        return {
+          status: 'held',
+          flag: 'link',
+          reason: `Chứa đường liên kết không phù hợp${domains.length ? `: ${domains.join(', ')}` : ''}`
+        };
+      }
+    }
+
+    const spam = settings.spam;
+    if (spam.enabled) {
+      const normalized = normalizeText(text);
+      const core = normalized.replace(/[^a-z0-9]/g, '');
+      const comments = store.getComments();
+      const threshold = spam.level === 'low' ? 5 : spam.level === 'high' ? 2 : 3;
+      const repeated = spam.rules.repeated
+        && comments.filter((item) => item.name === name
+          && normalizeText(item.text).replace(/[^a-z0-9]/g, '') === core).length >= threshold;
+      const stretched = spam.rules.stretched
+        && /([a-z])\1{5,}/i.test(normalized);
+      const letters = text.replace(/[^a-zA-ZÀ-ỹ]/g, '');
+      const caps = spam.rules.caps
+        && letters.length >= 12
+        && (letters.match(/[A-ZÀ-Ỵ]/g) || []).length / letters.length >= 0.85;
+      const now = Date.now();
+      const recent = spam.rules.flood
+        ? comments.filter((item) => item.name === name && now - item.ts >= 0 && now - item.ts <= 10000).length
+        : 0;
+      const floodLimit = spam.level === 'high' ? 3 : spam.level === 'medium' ? 5 : 7;
+      if (repeated || stretched || caps || recent >= floodLimit) {
+        return {
+          status: 'held',
+          flag: 'spam',
+          reason: repeated ? 'Tin nhắn lặp lại'
+            : stretched ? 'Phát hiện ký tự kéo dài'
+              : caps ? 'Tin nhắn viết toàn bộ bằng chữ hoa'
+                : 'Người dùng gửi bình luận quá nhanh'
+        };
+      }
+    }
+
+    const words = settings.words;
+    if (words.enabled) {
+      const normalizedText = normalizeText(text);
+      const compactText = normalizedText.replace(/[^a-z0-9]/g, '');
+      const matched = words.list.find((word) => {
+        const normalizedWord = normalizeText(word);
+        if (!normalizedWord) return false;
+        return words.variants
+          ? normalizedText.includes(normalizedWord)
+            || compactText.includes(normalizedWord.replace(/[^a-z0-9]/g, ''))
+          : text.toLocaleLowerCase('vi').includes(word.toLocaleLowerCase('vi'));
+      });
+      if (matched) {
+        return {
+          status: words.action === 'hide' ? 'removed' : 'held',
+          flag: 'word',
+          reason: `Chứa từ bị chặn: "${matched}"`
+        };
+      }
+    }
+    return { status: 'visible', flag: null, reason: '' };
+  }
+
   /* ---------- đọc / ghi localStorage ---------- */
   function read(key, fallback) {
     try {
@@ -175,9 +297,13 @@
     /* bình luận */
     getComments() { return read(KEYS.comments, seedComments); },
     addComment({ name, text, color, role = 'viewer', status = 'visible', flag = null, reason = '' }) {
+      const result = classifyComment(name, text, role);
       const comment = {
         id: `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        name, text, role, status, flag, reason,
+        name, text, role,
+        status: role === 'owner' ? 'visible' : result.status,
+        flag: role === 'owner' ? null : result.flag,
+        reason: role === 'owner' ? '' : result.reason,
         ts: Date.now(),
         color: color || COLORS[Math.floor(Math.random() * COLORS.length)]
       };
@@ -214,7 +340,7 @@
       postAction({ type: 'togglePin', id });
     },
 
-    /* cấu hình bộ lọc (chỉ lưu – chưa áp dụng, xem docs/FILTER-DESIGN.md) */
+    /* cấu hình bộ lọc link, spam và từ ngữ */
     getSettings() {
       const saved = read(KEYS.settings, defaultSettings);
       const base = defaultSettings();

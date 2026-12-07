@@ -10,6 +10,7 @@ const STATE_FILE = process.env.LIVETUBE_STATE_PATH || path.join(ROOT, '.livetube
 const HOST = process.env.HOST || '0.0.0.0';
 const PORT = Number(process.env.PORT || 3000);
 const MAX_BODY_BYTES = 1024 * 1024;
+const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 'cutt.ly', 't.co', 'goo.gl', 'is.gd', 'rebrand.ly']);
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
@@ -19,6 +20,118 @@ const MIME_TYPES = {
 
 let state = null;
 const clients = new Set();
+
+function normalizeText(text) {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[0]/g, 'o')
+    .replace(/[1!|]/g, 'i')
+    .replace(/[3]/g, 'e')
+    .replace(/[4@]/g, 'a')
+    .replace(/[5$]/g, 's')
+    .replace(/[7]/g, 't')
+    .replace(/hxxps?:\/\//g, 'http://')
+    .replace(/[\[\](){}<>._,+*~\-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractDomains(text) {
+  const domains = new Set();
+  const candidates = String(text).toLowerCase()
+    .match(/(?:https?:\/\/|www\.|hxxp:\/\/)?(?:[a-z0-9\u00a1-\uffff](?:[a-z0-9-\u00a1-\uffff]*[a-z0-9\u00a1-\uffff])?\.)+[a-z]{2,}(?::\d+)?(?:\/[^\s]*)?/gi) || [];
+  candidates.forEach((candidate) => {
+    const cleaned = candidate
+      .replace(/^hxxp:/i, 'http:')
+      .replace(/^https?:\/\//i, '')
+      .replace(/^www\./i, '')
+      .split(/[/:?#]/)[0]
+      .toLowerCase();
+    if (cleaned) domains.add(cleaned);
+  });
+  return [...domains];
+}
+
+function hasObfuscatedLink(text) {
+  const lower = String(text).toLowerCase();
+  return /hxxps?:\/\//i.test(lower)
+    || /(?:\b[a-z0-9-]+\s*(?:\[dot\]|\(dot\)|dot|cham|chấm)\s*[a-z]{2,}\b)/iu.test(lower)
+    || /(?:[a-z0-9-]+\s*[._]\s*[a-z]{2,})/i.test(lower);
+}
+
+function classifyComment(comment) {
+  if (!state || comment.role === 'owner') return { status: 'visible', flag: null, reason: '' };
+  const settings = state.settings || {};
+  const text = String(comment.text || '');
+  const name = String(comment.name || '');
+  if ((settings.banned || []).some((user) => user.name === name)) {
+    return { status: 'removed', flag: null, reason: 'Người dùng đã bị chủ kênh chặn' };
+  }
+
+  const link = settings.link || { enabled: false, mode: 'whitelist', whitelist: [], rules: {} };
+  if (link.enabled) {
+    const domains = extractDomains(text);
+    const shortened = domains.some((domain) => SHORTENERS.has(domain));
+    const offDomain = domains.some((domain) =>
+      !(link.whitelist || []).some((trusted) => domain === trusted || domain.endsWith(`.${trusted}`)));
+    if ((link.mode === 'whitelist' && domains.length && offDomain)
+      || (link.mode === 'all' && domains.length)
+      || (link.rules && link.rules.shortened && shortened)
+      || (link.rules && link.rules.obfuscated && hasObfuscatedLink(text))) {
+      return {
+        status: 'held',
+        flag: 'link',
+        reason: `Chứa đường liên kết không phù hợp${domains.length ? `: ${domains.join(', ')}` : ''}`
+      };
+    }
+  }
+
+  const spam = settings.spam || { enabled: false, level: 'medium', rules: {} };
+  if (spam.enabled) {
+    const normalized = normalizeText(text);
+    const core = normalized.replace(/[^a-z0-9\u00c0-\u024f]/g, '');
+    const threshold = spam.level === 'low' ? 5 : spam.level === 'high' ? 2 : 3;
+    const repeated = (spam.rules && spam.rules.repeated)
+      && state.comments.filter((item) => item.name === comment.name && normalizeText(item.text).replace(/[^a-z0-9]/g, '') === core).length >= threshold;
+    const stretched = (spam.rules && spam.rules.stretched)
+      && /(?:([a-z\u00c0-\u024f])\1{5,}|(.)\2{7,})/iu.test(normalized);
+    const letters = text.replace(/[^a-zA-ZÀ-ỹ]/g, '');
+    const caps = (spam.rules && spam.rules.caps)
+      && letters.length >= 12 && (letters.match(/[A-ZÀ-Ỵ]/g) || []).length / letters.length >= 0.85;
+    const recent = (spam.rules && spam.rules.flood)
+      ? state.comments.filter((item) => item.name === comment.name && comment.ts - item.ts >= 0 && comment.ts - item.ts <= 10000).length
+      : 0;
+    const floodLimit = spam.level === 'high' ? 3 : spam.level === 'medium' ? 5 : 7;
+    if (repeated || stretched || caps || recent >= floodLimit) {
+      return { status: 'held', flag: 'spam', reason: repeated ? 'Tin nhắn lặp lại' : stretched ? 'Phát hiện ký tự kéo dài' : caps ? 'Tin nhắn viết toàn bộ bằng chữ hoa' : 'Người dùng gửi bình luận quá nhanh' };
+    }
+  }
+
+  const words = settings.words || { enabled: false, action: 'hold', variants: true, list: [] };
+  if (words.enabled && Array.isArray(words.list)) {
+    const normalizedText = normalizeText(text);
+    const compactText = normalizedText.replace(/[^a-z0-9]/g, '');
+    const matched = words.list.find((word) => {
+      const normalizedWord = normalizeText(word);
+      if (!normalizedWord) return false;
+      if (words.variants) {
+        return normalizedText.includes(normalizedWord)
+          || compactText.includes(normalizedWord.replace(/[^a-z0-9]/g, ''));
+      }
+      return text.toLowerCase().includes(word.toLowerCase());
+    });
+    if (matched) {
+      return {
+        status: words.action === 'hide' ? 'removed' : 'held',
+        flag: 'word',
+        reason: `Chứa từ bị chặn: "${matched}"`
+      };
+    }
+  }
+  return { status: 'visible', flag: null, reason: '' };
+}
 
 try {
   state = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
@@ -81,15 +194,14 @@ function applyAction(action) {
         || !comment.name.trim() || !comment.text.trim() || comment.name.length > 40 || comment.text.length > 200) {
         throw new Error('Tên hoặc nội dung bình luận không hợp lệ.');
       }
-      const isDemo = action.demo === true;
-      state.comments.push({
+      const pending = {
         ...comment,
         color: /^#[0-9a-f]{6}$/i.test(comment.color) ? comment.color : '#6974d8',
         role: 'viewer',
-        status: isDemo && comment.status === 'held' ? 'held' : 'visible',
-        flag: isDemo ? comment.flag : null,
-        reason: isDemo ? comment.reason : ''
-      });
+        ts: Number.isFinite(comment.ts) ? comment.ts : Date.now()
+      };
+      const result = classifyComment(pending);
+      state.comments.push({ ...pending, ...result });
       state.comments = state.comments.slice(-200);
       break;
     }
