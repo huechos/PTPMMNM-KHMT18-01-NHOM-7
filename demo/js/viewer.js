@@ -11,6 +11,18 @@
   const jump = $('jump-latest');
   const VISIBLE_LIMIT = 120;
 
+  if (store.isRemote) {
+    fetch('/api/session')
+      .then((response) => {
+        if (!response.ok) throw new Error(`Máy chủ trả về ${response.status}.`);
+        return response.json();
+      })
+      .then((session) => {
+        if (session.isOwner) $('manage-channel-link').hidden = false;
+      })
+      .catch((error) => console.error('Không xác định được quyền quản lý kênh:', error));
+  }
+
   function renderViewerName() {
     const initial = store.VIEWER.name.charAt(0).toUpperCase() || '?';
     $('composer-avatar').textContent = initial;

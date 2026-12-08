@@ -22,6 +22,8 @@ Trên Windows, server sẽ cố gắng mở trang người xem và trang Studio 
 - Trang người xem: <http://localhost:3000>
 - Studio: <http://localhost:3000/studio.html>
 
+Liên kết **Quản lý kênh** chỉ hiển thị khi mở trang người xem trên máy chủ bằng `localhost`. Người xem truy cập qua địa chỉ mạng chỉ thấy trang xem; trang Studio và các thao tác quản lý vẫn bị máy chủ từ chối.
+
 Để người xem trong cùng mạng truy cập, dùng địa chỉ IP mạng được in trong terminal. Nếu dùng Radmin VPN, chọn địa chỉ có nhãn Radmin VPN, ví dụ `http://26.x.x.x:3000`.
 
 Server mặc định lắng nghe trên mọi giao diện mạng tại cổng `3000`. Giữ terminal chạy trong suốt buổi demo. Nếu thiết bị khác không kết nối được, kiểm tra chúng có cùng mạng và cho phép Node.js nhận kết nối qua Windows Firewall.

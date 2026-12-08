@@ -175,6 +175,11 @@ const server = http.createServer(async (request, response) => {
     return;
   }
 
+  if (request.method === 'GET' && pathname === '/api/session') {
+    sendJson(response, 200, { isOwner: isLocalRequest(request) });
+    return;
+  }
+
   if (request.method === 'GET' && pathname === '/api/events') {
     response.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
