@@ -94,8 +94,9 @@
       toast('Bạn đã bị chủ kênh chặn bình luận.');
       return;
     }
-    // PHẦN 1: bình luận hiện ngay. PHẦN 2: backend sẽ kiểm tra bộ lọc và trả về status phù hợp.
-    store.addComment({ name, color: store.VIEWER.color, text });
+    const comment = store.addComment({ name, color: store.VIEWER.color, text });
+    if (comment.status === 'held') toast('Bình luận đã được giữ lại để chủ kênh xem xét.');
+    else if (comment.status === 'removed') toast('Bình luận không phù hợp đã được ẩn.');
     input.value = '';
     updateCharCount();
     messagesEl.scrollTop = messagesEl.scrollHeight;
