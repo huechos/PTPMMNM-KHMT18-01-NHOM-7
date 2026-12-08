@@ -11,6 +11,13 @@ const HOST = process.env.HOST || '0.0.0.0';
 const PORT = Number(process.env.PORT || 3000);
 const MAX_BODY_BYTES = 1024 * 1024;
 const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 'cutt.ly', 't.co', 'goo.gl', 'is.gd', 'rebrand.ly']);
+const BOT_USERS = ['Thanh Tùng', 'Bảo Ngọc', 'Đức Anh', 'Phương Thảo', 'Hải Đăng', 'Khánh Vy', 'Trung Kiên', 'Lan Chi'];
+const BOT_LINES = [
+  'Cảnh đẹp quá anh ơi!', 'Lần đầu mình xem live ở Sa Pa, mê quá 😍', 'Âm thanh rõ lắm ạ', 'Chào từ Hà Nội 👋',
+  'Ở trên đó gió lớn không anh?', 'Chúc anh chuyến đi vui vẻ ❤️', 'Camera nét ghê, anh dùng máy gì vậy?',
+  'Đã đăng ký kênh rồi nha!', 'Mây trôi đẹp như tranh luôn 🌄', 'Mai anh đi Y Tý hả?'
+];
+const BOT_COLORS = ['#e48b68', '#547dc2', '#8b66b2', '#4d9b81', '#cb718e', '#be9851', '#6974d8', '#d1665f'];
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
@@ -250,6 +257,26 @@ function applyAction(action) {
   if (action.type !== 'reset') state.version = version + 1;
 }
 
+function addBotComment() {
+  if (!state) return;
+  const pick = (items) => items[Math.floor(Math.random() * items.length)];
+  const comment = {
+    id: `bot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    name: pick(BOT_USERS),
+    text: pick(BOT_LINES),
+    color: pick(BOT_COLORS),
+    role: 'viewer',
+    ts: Date.now()
+  };
+  try {
+    applyAction({ type: 'addComment', comment });
+    saveState();
+    broadcast();
+  } catch (error) {
+    console.error('Không thể tạo bình luận bot:', error);
+  }
+}
+
 function isLocalRequest(request) {
   const address = request.socket.remoteAddress || '';
   return address === '::1' || address === '127.0.0.1' || address.startsWith('::ffff:127.');
@@ -389,5 +416,9 @@ server.listen(PORT, HOST, () => {
 const heartbeat = setInterval(() => {
   for (const client of clients) client.write(': heartbeat\n\n');
 }, 25000);
+const botComments = setInterval(addBotComment, 7000);
 
-server.on('close', () => clearInterval(heartbeat));
+server.on('close', () => {
+  clearInterval(heartbeat);
+  clearInterval(botComments);
+});
