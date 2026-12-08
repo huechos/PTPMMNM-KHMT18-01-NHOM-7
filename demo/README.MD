@@ -55,7 +55,7 @@ Có thể tuỳ chỉnh máy chủ bằng biến môi trường:
 
 ## Lưu ý về dữ liệu và kiểm duyệt
 
-- Khi chạy bằng `npm start`, trạng thái được lưu trong `.livetube-state.json` và tiếp tục tồn tại sau khi khởi động lại server. Có thể đổi vị trí lưu bằng `LIVETUBE_STATE_PATH`.
+- Khi chạy bằng `npm start`, trạng thái được lưu trong `.livetube-state.json` và tiếp tục tồn tại sau khi khởi động lại server. Thời lượng livestream bắt đầu lại từ `00:00:00` mỗi lần server khởi động. Có thể đổi vị trí lưu bằng `LIVETUBE_STATE_PATH`.
 - Nếu mở các trang trực tiếp bằng file HTML, ứng dụng dùng `localStorage` của trình duyệt và không đồng bộ giữa các máy. Trang người xem sẽ tạo bình luận giả lập để minh hoạ hoạt động.
 - Khi chạy qua server, người xem truy cập bằng địa chỉ mạng có thể xem và gửi bình luận; các thay đổi được đồng bộ thời gian thực.
 - Studio và các thao tác quản lý chỉ dành cho máy đang chạy server (`localhost`). Các bộ lọc hiện chỉ lưu cấu hình, **chưa tự động áp dụng** vào bình luận. Bình luận chờ duyệt được tạo sẵn hoặc gắn nhãn bởi công cụ demo.

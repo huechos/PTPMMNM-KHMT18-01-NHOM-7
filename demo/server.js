@@ -9,6 +9,7 @@ const ROOT = __dirname;
 const STATE_FILE = process.env.LIVETUBE_STATE_PATH || path.join(ROOT, '.livetube-state.json');
 const HOST = process.env.HOST || '0.0.0.0';
 const PORT = Number(process.env.PORT || 3000);
+const STREAM_STARTED_AT = Date.now();
 const MAX_BODY_BYTES = 1024 * 1024;
 const SHORTENERS = new Set(['bit.ly', 'tinyurl.com', 'cutt.ly', 't.co', 'goo.gl', 'is.gd', 'rebrand.ly']);
 const BOT_USERS = ['Thanh Tùng', 'Bảo Ngọc', 'Đức Anh', 'Phương Thảo', 'Hải Đăng', 'Khánh Vy', 'Trung Kiên', 'Lan Chi'];
@@ -157,7 +158,7 @@ function sendJson(response, status, value) {
 
 function broadcast() {
   if (!state) return;
-  const message = `data: ${JSON.stringify(state)}\n\n`;
+  const message = `data: ${JSON.stringify({ ...state, serverNow: Date.now() })}\n\n`;
   for (const client of clients) client.write(message);
 }
 
@@ -167,6 +168,11 @@ function saveState() {
   const temporary = `${STATE_FILE}.tmp`;
   fs.writeFileSync(temporary, JSON.stringify(state), 'utf8');
   fs.renameSync(temporary, STATE_FILE);
+}
+
+if (state) {
+  state.stream.startedAt = STREAM_STARTED_AT;
+  saveState();
 }
 
 function readBody(request) {
@@ -221,7 +227,7 @@ function applyAction(action) {
       break;
     }
     case 'updateStream':
-      state.stream = { ...state.stream, ...action.patch };
+      state.stream = { ...state.stream, ...action.patch, startedAt: STREAM_STARTED_AT };
       break;
     case 'toggleLike':
       state.stream.viewerLiked = !state.stream.viewerLiked;
@@ -249,7 +255,11 @@ function applyAction(action) {
       state.settings.banned = state.settings.banned.filter((user) => user.name !== action.name);
       break;
     case 'reset':
-      state = { ...action.state, version: version + 1 };
+      state = {
+        ...action.state,
+        stream: { ...action.state.stream, startedAt: STREAM_STARTED_AT },
+        version: version + 1
+      };
       break;
     default:
       throw new Error('Thao tác không được hỗ trợ.');
@@ -310,7 +320,7 @@ const server = http.createServer(async (request, response) => {
   }
 
   if (request.method === 'GET' && pathname === '/api/state') {
-    sendJson(response, 200, state);
+    sendJson(response, 200, state ? { ...state, serverNow: Date.now() } : null);
     return;
   }
 
@@ -327,7 +337,7 @@ const server = http.createServer(async (request, response) => {
     });
     response.write(': connected\n\n');
     clients.add(response);
-    if (state) response.write(`data: ${JSON.stringify(state)}\n\n`);
+    if (state) response.write(`data: ${JSON.stringify({ ...state, serverNow: Date.now() })}\n\n`);
     response.on('close', () => clients.delete(response));
     return;
   }
@@ -345,7 +355,11 @@ const server = http.createServer(async (request, response) => {
             sendJson(response, 400, { error: 'Dữ liệu khởi tạo không hợp lệ.' });
             return;
           }
-          state = { ...body.state, version: 0 };
+          state = {
+            ...body.state,
+            stream: { ...body.state.stream, startedAt: STREAM_STARTED_AT },
+            version: 0
+          };
           saveState();
           broadcast();
         }
@@ -360,7 +374,7 @@ const server = http.createServer(async (request, response) => {
         saveState();
         broadcast();
       }
-      sendJson(response, 200, state);
+      sendJson(response, 200, state ? { ...state, serverNow: Date.now() } : null);
     } catch (error) {
       sendJson(response, 400, { error: error.message });
     }

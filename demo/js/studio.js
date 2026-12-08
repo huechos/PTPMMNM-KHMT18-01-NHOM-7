@@ -26,7 +26,7 @@
     $('stat-held-hint').textContent = held ? 'Cần bạn duyệt →' : 'Không có gì cần xử lý';
     $('stat-held-card').classList.toggle('has-held', held > 0);
     $('side-title').textContent = stream.title;
-    $('elapsed').textContent = elapsed(Date.now() - stream.startedAt);
+    $('elapsed').textContent = elapsed(store.now() - stream.startedAt);
   }
 
   const streamForm = $('stream-form');
@@ -246,7 +246,7 @@
     renderBanned();
   }
   store.onChange(refresh);
-  setInterval(() => { $('elapsed').textContent = elapsed(Date.now() - store.getStream().startedAt); }, 1000);
+  setInterval(() => { $('elapsed').textContent = elapsed(store.now() - store.getStream().startedAt); }, 1000);
   route();
   refresh();
 })();

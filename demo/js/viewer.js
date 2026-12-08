@@ -1,7 +1,7 @@
 /* Trang xem livestream (người xem). */
 (function () {
   'use strict';
-  const { h, toast, compact, full, clock, store } = LiveTube;
+  const { h, toast, compact, full, clock, elapsed, store } = LiveTube;
   const $ = (id) => document.getElementById(id);
 
   const messagesEl = $('messages');
@@ -149,10 +149,7 @@
   }
 
   function tickStarted() {
-    const mins = Math.max(1, Math.round((Date.now() - store.getStream().startedAt) / 60000));
-    $('started-line').textContent = mins < 60
-      ? `Đã phát trực tiếp ${mins} phút trước`
-      : `Đã phát trực tiếp ${Math.floor(mins / 60)} giờ ${mins % 60} phút trước`;
+    $('started-line').textContent = `Đã phát trực tiếp ${elapsed(store.now() - store.getStream().startedAt)}`;
   }
 
   $('like-button').addEventListener('click', () => {
@@ -192,5 +189,5 @@
   renderStream();
   renderChat();
   messagesEl.scrollTop = messagesEl.scrollHeight;
-  setInterval(tickStarted, 30000);
+  setInterval(tickStarted, 1000);
 })();

@@ -246,9 +246,11 @@
   const remoteEnabled = location.protocol === 'http:' || location.protocol === 'https:';
   let remoteReady = Promise.resolve();
   let remoteVersion = -1;
+  let serverTimeOffset = 0;
 
   function applyRemoteState(state) {
     if (!state) return;
+    if (Number.isFinite(state.serverNow)) serverTimeOffset = state.serverNow - Date.now();
     if (Number.isInteger(state.version) && state.version < remoteVersion) return;
     if (Number.isInteger(state.version)) remoteVersion = state.version;
     localStorage.setItem(KEYS.comments, JSON.stringify(state.comments));
@@ -278,6 +280,7 @@
   /* ---------- API ---------- */
   const store = {
     VIEWER, OWNER, COLORS, isRemote: remoteEnabled,
+    now() { return Date.now() + serverTimeOffset; },
 
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
