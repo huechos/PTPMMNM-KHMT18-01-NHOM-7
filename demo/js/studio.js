@@ -14,6 +14,23 @@
   }
   window.addEventListener('hashchange', route);
 
+  /* Menu tài khoản */
+  const accountTrigger = document.querySelector('.account-trigger');
+  const accountDropdown = document.querySelector('.account-dropdown');
+  accountTrigger.addEventListener('click', () => {
+    const open = accountDropdown.hidden;
+    accountDropdown.hidden = !open;
+    accountTrigger.setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('.account-menu')) {
+      accountDropdown.hidden = true;
+      accountTrigger.setAttribute('aria-expanded', 'false');
+    }
+  });
+  $('account-profile').addEventListener('click', () => toast('Hồ sơ kênh Đi Đây Đó'));
+  $('account-logout').addEventListener('click', () => toast('Tính năng đăng xuất đang ở chế độ demo'));
+
   /* =============== Tổng quan =============== */
   const countBy = (list, status) => list.filter((c) => c.status === status).length;
 
@@ -188,37 +205,88 @@
     $('words-count').textContent = `${settings.words.list.length} từ`;
 
     renderChips($('chips-whitelist'), settings.link.whitelist, (i) => {
-      const s = store.getSettings(); s.link.whitelist.splice(i, 1); store.saveSettings(s);
+      const s = store.getSettings(); s.link.whitelist.splice(i, 1); saveFilterSettings(s);
     });
     renderChips($('chips-words'), settings.words.list, (i) => {
-      const s = store.getSettings(); s.words.list.splice(i, 1); store.saveSettings(s);
+      const s = store.getSettings(); s.words.list.splice(i, 1); saveFilterSettings(s);
     });
   }
 
   document.querySelectorAll('[data-path]').forEach((el) => el.addEventListener('change', () => {
     const settings = store.getSettings();
     setPath(settings, el.dataset.path, el.type === 'checkbox' ? el.checked : el.value);
-    store.saveSettings(settings);
-    toast('Đã lưu cấu hình bộ lọc');
+    saveFilterSettings(settings);
   }));
 
-  function bindAddForm(formId, getList) {
+  let saveStatusTimer;
+  function showSaveStatus(status) {
+    const box = $('filter-save-status');
+    clearTimeout(saveStatusTimer);
+    box.classList.remove('is-saving', 'is-error');
+    if (status === 'saving') {
+      box.textContent = 'Đang lưu...';
+      box.classList.add('is-saving');
+    } else if (status === 'error') {
+      box.textContent = 'Không lưu được · Thử lại';
+      box.classList.add('is-error');
+    } else {
+      box.textContent = 'Đã lưu';
+    }
+  }
+
+  function saveFilterSettings(settings) {
+    showSaveStatus('saving');
+    try {
+      store.saveSettings(settings);
+      saveStatusTimer = setTimeout(() => showSaveStatus('saved'), 350);
+    } catch (error) {
+      console.error('Không lưu được cấu hình bộ lọc:', error);
+      showSaveStatus('error');
+    }
+  }
+
+  $('filter-save-status').addEventListener('click', () => {
+    if ($('filter-save-status').classList.contains('is-error')) saveFilterSettings(store.getSettings());
+  });
+
+  function bindAddForm(formId, getList, normalizeValue, errorId) {
     const form = $(formId);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const input = form.querySelector('input');
-      const value = input.value.trim().toLocaleLowerCase('vi');
-      if (!value) return;
+      const error = $(errorId);
+      const value = normalizeValue(input.value);
+      if (!value) {
+        error.textContent = normalizeValue === normalizeDomain ? 'Vui lòng nhập một domain hợp lệ.' : 'Vui lòng nhập từ hoặc cụm từ.';
+        input.setAttribute('aria-invalid', 'true');
+        input.focus();
+        return;
+      }
       const settings = store.getSettings();
       const items = getList(settings);
-      if (items.includes(value)) { toast('Mục này đã có trong danh sách'); return; }
+      if (items.map((item) => item.toLocaleLowerCase('vi')).includes(value.toLocaleLowerCase('vi'))) {
+        error.textContent = 'Mục này đã có trong danh sách.';
+        input.setAttribute('aria-invalid', 'true');
+        input.focus();
+        return;
+      }
       items.push(value);
-      store.saveSettings(settings);
+      error.textContent = '';
+      input.removeAttribute('aria-invalid');
+      saveFilterSettings(settings);
       input.value = '';
     });
   }
-  bindAddForm('form-whitelist', (s) => s.link.whitelist);
-  bindAddForm('form-words', (s) => s.words.list);
+
+  function normalizeDomain(raw) {
+    let value = String(raw || '').trim().toLocaleLowerCase('vi');
+    value = value.replace(/^(?:https?:\/\/)?(?:www\.)?/, '').replace(/[/?#].*$/, '').replace(/\.$/, '');
+    if (!value || !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(value)) return '';
+    return value;
+  }
+
+  bindAddForm('form-whitelist', (s) => s.link.whitelist, normalizeDomain, 'whitelist-error');
+  bindAddForm('form-words', (s) => s.words.list, (raw) => String(raw || '').trim().replace(/\s+/g, ' '), 'words-error');
 
   /* =============== Người dùng bị chặn =============== */
   function renderBanned() {

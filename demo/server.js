@@ -131,8 +131,25 @@ function classifyComment(comment) {
       return text.toLowerCase().includes(word.toLowerCase());
     });
     if (matched) {
+      if (words.action === 'hide') {
+        const escaped = matched.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return {
+          status: 'removed',
+          flag: 'word',
+          text: String(text).replace(new RegExp(escaped, 'gi'), '*'.repeat(matched.length)),
+          reason: `Đã che từ bị chặn: "${matched}"`
+        };
+      }
+      if (words.action === 'delete-ban') {
+        return {
+          status: 'removed',
+          flag: 'word',
+          reason: `Chứa từ bị chặn: "${matched}". Người gửi đã bị tạm chặn`,
+          banName: name
+        };
+      }
       return {
-        status: words.action === 'hide' ? 'removed' : 'held',
+        status: words.action === 'delete' ? 'removed' : 'held',
         flag: 'word',
         reason: `Chứa từ bị chặn: "${matched}"`
       };
@@ -214,7 +231,12 @@ function applyAction(action) {
         ts: Number.isFinite(comment.ts) ? comment.ts : Date.now()
       };
       const result = classifyComment(pending);
-      state.comments.push({ ...pending, ...result });
+      if (result.banName) {
+        if (!state.settings.banned.some((user) => user.name === result.banName)) {
+          state.settings.banned.push({ name: result.banName, at: Date.now() });
+        }
+      }
+      state.comments.push({ ...pending, ...result, banName: undefined });
       state.comments = state.comments.slice(-200);
       break;
     }

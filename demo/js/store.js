@@ -205,8 +205,25 @@
           : text.toLocaleLowerCase('vi').includes(word.toLocaleLowerCase('vi'));
       });
       if (matched) {
+        if (words.action === 'hide') {
+          const redacted = String(text).replace(new RegExp(matched.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '*'.repeat(matched.length));
+          return {
+            status: 'removed',
+            flag: 'word',
+            reason: `Đã che từ bị chặn: "${matched}"`,
+            text: redacted
+          };
+        }
+        if (words.action === 'delete-ban') {
+          return {
+            status: 'removed',
+            flag: 'word',
+            reason: `Chứa từ bị chặn: "${matched}". Người gửi đã bị tạm chặn`,
+            banName: name
+          };
+        }
         return {
-          status: words.action === 'hide' ? 'removed' : 'held',
+          status: words.action === 'delete' ? 'removed' : 'held',
           flag: 'word',
           reason: `Chứa từ bị chặn: "${matched}"`
         };
@@ -303,13 +320,16 @@
       const result = classifyComment(name, text, role);
       const comment = {
         id: `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        name, text, role,
+        name,
+        text: result.text || text,
+        role,
         status: role === 'owner' ? 'visible' : result.status,
         flag: role === 'owner' ? null : result.flag,
         reason: role === 'owner' ? '' : result.reason,
         ts: Date.now(),
         color: color || COLORS[Math.floor(Math.random() * COLORS.length)]
       };
+      if (result.banName) this.ban(result.banName);
       write(KEYS.comments, this.getComments().concat(comment).slice(-MAX_COMMENTS));
       postAction({ type: 'addComment', comment, demo: remoteEnabled && status === 'held' });
       return comment;

@@ -17,7 +17,13 @@
     <div class="studio-top-title">Phòng điều khiển trực tiếp</div>
     <div class="topbar-actions">
       <a class="pill-link" href="index.html" target="_blank" rel="noopener">↗ Xem livestream</a>
-      <span class="avatar avatar-studio" title="Đi Đây Đó (chủ kênh)">Đ</span>
+      <div class="account-menu">
+        <button class="avatar avatar-studio account-trigger" type="button" aria-label="Mở menu tài khoản" aria-expanded="false">Đ</button>
+        <div class="account-dropdown" hidden>
+          <button type="button" id="account-profile">Hồ sơ kênh</button>
+          <button type="button" id="account-logout">Đăng xuất</button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -136,12 +142,13 @@
 
       <!-- ================= BỘ LỌC ================= -->
       <section class="view" id="view-filters">
-        <div class="studio-heading">
+        <div class="studio-heading filter-heading">
           <div>
             <div class="breadcrumb">Kênh của bạn <span>/</span> Livestream</div>
             <h1>Bộ lọc bình luận</h1>
             <p>Chọn cách hệ thống xử lý bình luận rác. Cấu hình được lưu tự động.</p>
           </div>
+          <span class="save-status" id="filter-save-status" role="status" aria-live="polite">Đã lưu</span>
         </div>
         <div class="demo-banner"><span>ⓘ</span> Bộ lọc đang hoạt động trên demo và server. <b>Chủ kênh vẫn có thể duyệt, xoá hoặc chặn người dùng.</b></div>
 
@@ -161,7 +168,13 @@
               <div class="sub" data-show-when="link.mode=whitelist">
                 <div class="sub-head"><strong>Domain tin cậy</strong></div>
                 <div class="chips" id="chips-whitelist"></div>
-                <form class="inline-form" id="form-whitelist"><input placeholder="vd: facebook.com" maxlength="60" aria-label="Thêm domain tin cậy"><button class="btn" type="submit">Thêm</button></form>
+                <form class="inline-form" id="form-whitelist">
+                  <div class="inline-input-wrap">
+                    <input placeholder="vd: facebook.com" maxlength="60" aria-label="Thêm domain tin cậy" aria-describedby="whitelist-error">
+                    <small class="field-error" id="whitelist-error" role="alert"></small>
+                  </div>
+                  <button class="btn" type="submit">Thêm</button>
+                </form>
               </div>
               <div class="checks">
                 <label class="check"><input type="checkbox" data-path="link.rules.shortened"><span>Link rút gọn <small>bit.ly, tinyurl, cutt.ly…</small></span></label>
@@ -205,7 +218,9 @@
               <label class="field"><span>Khi phát hiện từ bị chặn</span>
                 <select data-path="words.action">
                   <option value="hold">Giữ lại để tôi xem xét</option>
-                  <option value="hide">Ẩn luôn, không cần duyệt</option>
+                  <option value="hide">Ẩn từ bằng ***</option>
+                  <option value="delete">Xoá bình luận</option>
+                  <option value="delete-ban">Xoá và tạm chặn người gửi</option>
                 </select>
               </label>
               <div class="checks">
@@ -214,7 +229,13 @@
               <div class="sub">
                 <div class="sub-head"><strong>Từ khoá bị chặn</strong><span class="count" id="words-count"></span></div>
                 <div class="chips" id="chips-words"></div>
-                <form class="inline-form" id="form-words"><input placeholder="Nhập từ hoặc cụm từ" maxlength="40" aria-label="Thêm từ khoá bị chặn"><button class="btn" type="submit">Thêm</button></form>
+                <form class="inline-form" id="form-words">
+                  <div class="inline-input-wrap">
+                    <input placeholder="Nhập từ hoặc cụm từ" maxlength="40" aria-label="Thêm từ khoá bị chặn" aria-describedby="words-error">
+                    <small class="field-error" id="words-error" role="alert"></small>
+                  </div>
+                  <button class="btn" type="submit">Thêm</button>
+                </form>
               </div>
             </div>
           </article>
