@@ -1,6 +1,75 @@
-# PTPMMNM-KHMT18-01-NHOM-7
+# LiveTube - demo livestream và kiểm duyệt bình luận
 
-LiveTube – đồ án trang livestream kiểu YouTube + lọc bình luận rác.
+Đồ án môn Phát triển phần mềm mã nguồn mở của nhóm, mô phỏng trang livestream
+và giao diện Studio để quản lý bình luận. Hiện tại mã nguồn chạy được là demo
+Node.js; tài liệu bộ lọc mô tả thiết kế và hành vi của bản demo, không đồng
+nghĩa với một hệ thống production.
 
-- `demo/` – giao diện hai trang (livestream và Studio) cùng bộ lọc bình luận demo
-- `docs/FILTER-DESIGN.md` – thiết kế cách lọc link, spam và từ ngữ
+## Công nghệ và phần mềm cần thiết
+
+Tất cả phần mềm dưới đây đều là mã nguồn mở. Để chạy demo, chỉ cần Node.js và
+một trình duyệt; Git cần nếu bạn muốn clone/quản lý mã nguồn. Trình soạn thảo
+là tùy chọn.
+
+| Phần mềm | Bắt buộc? | Mục đích | Tải về / giấy phép |
+|---|---|---|---|
+| [Node.js](https://nodejs.org/) (bản LTS) | Có | Chạy HTTP server của demo; bộ cài kèm npm | MIT |
+| [Git](https://git-scm.com/downloads) | Khi làm việc với mã nguồn | Clone, tạo nhánh và theo dõi thay đổi | GPL-2.0-or-later |
+| [Mozilla Firefox](https://www.mozilla.org/firefox/new/) | Cần một trình duyệt | Mở giao diện người xem và Studio | MPL-2.0 |
+| [VSCodium](https://vscodium.com/) | Tùy chọn | Đọc và sửa mã nguồn bằng editor mã nguồn mở | MIT |
+
+Không cần cài PHP, Python/Flask, SQLite, cơ sở dữ liệu, framework frontend hay
+thư viện npm để chạy bản hiện tại. `demo/package.json` chỉ khai báo lệnh `start`,
+không khai báo dependencies.
+
+### Cài đặt trên Windows
+
+1. Cài [Git for Windows](https://git-scm.com/download/win) nếu cần làm việc với
+   repository. Có thể để các tùy chọn mặc định trong bộ cài.
+2. Tải và cài bản **LTS** từ [nodejs.org](https://nodejs.org/). npm được cài
+   cùng Node.js; đóng rồi mở lại terminal sau khi cài đặt.
+3. Cài Firefox để mở ứng dụng. VSCodium là tùy chọn nếu cần editor.
+4. Mở PowerShell hoặc terminal và kiểm tra:
+
+   ```powershell
+   node --version
+   npm --version
+   git --version
+   ```
+
+   Nếu chưa cài Git thì có thể bỏ qua lệnh `git --version`.
+
+## Chạy demo
+
+Mở terminal tại thư mục `demo/` và chạy:
+
+```powershell
+cd demo
+npm start
+```
+
+Sau đó mở:
+
+- Trang người xem: <http://localhost:3000>
+- Studio: <http://localhost:3000/studio.html>
+
+Dùng `Ctrl+C` trong terminal để dừng server. Không cần chạy `npm install` cho
+bản demo hiện tại. Hướng dẫn chi tiết, cấu hình server và lưu ý khi truy cập
+từ thiết bị khác nằm trong [demo/README.MD](demo/README.MD).
+
+## Cấu trúc
+
+```text
+.
+|-- .agents/skills/       Skills phát triển, kiểm thử, moderation, docs, Git, review, security
+|-- demo/                 Ứng dụng livestream và Studio chạy bằng Node.js
+|-- docs/
+|   `-- FILTER-DESIGN.md  Thiết kế bộ lọc bình luận
+`-- README.md             Hướng dẫn cài đặt và chạy dự án
+```
+
+## Lưu ý
+
+Đây là demo học tập, chưa có đăng nhập/xác thực chủ kênh và HTTPS; không dùng
+với dữ liệu nhạy cảm hoặc triển khai công khai. Tham khảo
+[hướng dẫn của demo](demo/README.MD) để biết giới hạn chức năng hiện tại.
