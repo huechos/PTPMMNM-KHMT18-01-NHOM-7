@@ -1,28 +1,32 @@
-# LiveTube - demo livestream và kiểm duyệt bình luận
+# LiveTube - hệ thống kiểm duyệt bình luận PHP/Python
 
-Đồ án môn Phát triển phần mềm mã nguồn mở của nhóm, mô phỏng trang livestream
-và giao diện Studio để quản lý bình luận. Hiện tại mã nguồn chạy được là demo
-Node.js; tài liệu bộ lọc mô tả thiết kế và hành vi của bản demo, không đồng
-nghĩa với một hệ thống production.
+Đồ án môn Phát triển phần mềm mã nguồn mở của nhóm về quản lý bài đăng và kiểm
+duyệt bình luận. Kiến trúc mục tiêu dùng ứng dụng web PHP, dịch vụ Python để
+phân loại spam và CSDL/kho tệp. Mã nguồn hiện chạy được trong repository vẫn là
+demo Node.js; không nhầm demo này với ứng dụng PHP mục tiêu hoặc hệ thống production.
 
 ## Công nghệ và phần mềm cần thiết
 
-Tất cả phần mềm dưới đây đều là mã nguồn mở. Để chạy demo, chỉ cần Node.js và
-một trình duyệt; Git cần nếu bạn muốn clone/quản lý mã nguồn. Trình soạn thảo
-là tùy chọn.
+Tất cả phần mềm dưới đây đều là mã nguồn mở. Để chạy demo hiện tại, chỉ cần
+Node.js và một trình duyệt; Git cần nếu bạn muốn clone/quản lý mã nguồn. PHP và
+Python dùng cho kiến trúc mục tiêu, hiện chưa được tích hợp vào demo. Trình soạn
+thảo là tùy chọn.
 
 | Phần mềm | Bắt buộc? | Mục đích | Tải về / giấy phép |
 |---|---|---|---|
-| [Node.js](https://nodejs.org/) (bản LTS) | Có | Chạy HTTP server của demo; bộ cài kèm npm | MIT |
+| [Node.js](https://nodejs.org/) (bản LTS) | Có cho demo hiện tại | Chạy HTTP server của demo; bộ cài kèm npm | MIT |
+| [PHP](https://www.php.net/) | Khi triển khai kiến trúc mục tiêu | Ứng dụng web, API bài đăng và kiểm duyệt | PHP License |
+| [Python](https://www.python.org/) | Khi triển khai kiến trúc mục tiêu | Dịch vụ phân loại spam được PHP gọi qua JSON | PSF License |
 | [Git](https://git-scm.com/downloads) | Khi làm việc với mã nguồn | Clone, tạo nhánh và theo dõi thay đổi | GPL-2.0-or-later |
 | [Mozilla Firefox](https://www.mozilla.org/firefox/new/) | Cần một trình duyệt | Mở giao diện người xem và Studio | MPL-2.0 |
 | [VSCodium](https://vscodium.com/) | Tùy chọn | Đọc và sửa mã nguồn bằng editor mã nguồn mở | MIT |
 
-Không cần cài PHP, Python/Flask, SQLite, cơ sở dữ liệu, framework frontend hay
-thư viện npm để chạy bản hiện tại. `demo/package.json` chỉ khai báo lệnh `start`,
-không khai báo dependencies.
+Không cần cài PHP, Python, cơ sở dữ liệu, framework frontend hay thư viện npm
+để chạy bản demo hiện tại. `demo/package.json` chỉ khai báo lệnh `start`, không
+khai báo dependencies. Công nghệ lưu trữ SQL/kho tệp của phiên bản mục tiêu cần
+được nhóm thống nhất trước khi triển khai.
 
-### Cài đặt trên Windows
+### Cài đặt trên Windows (demo hiện tại)
 
 1. Cài [Git for Windows](https://git-scm.com/download/win) nếu cần làm việc với
    repository. Có thể để các tùy chọn mặc định trong bộ cài.
@@ -57,6 +61,10 @@ Dùng `Ctrl+C` trong terminal để dừng server. Không cần chạy `npm inst
 bản demo hiện tại. Hướng dẫn chi tiết, cấu hình server và lưu ý khi truy cập
 từ thiết bị khác nằm trong [demo/README.MD](demo/README.MD).
 
+Phần PHP + Python mục tiêu chưa có ứng dụng chạy được nên chưa có lệnh cài đặt
+hoặc khởi chạy riêng. Sẽ bổ sung hướng dẫn khi mã nguồn và công nghệ lưu trữ
+được thống nhất.
+
 ## Cấu trúc
 
 ```text
@@ -72,11 +80,16 @@ từ thiết bị khác nằm trong [demo/README.MD](demo/README.MD).
 ```
 
 Xem [phân công đề tài chính thức cho nhóm 4 người](docs/PHAN-CONG-CONG-VIEC.md),
-dựa trên kiến trúc Node.js + JavaScript + SQLite + ML/AI, để biết module,
-sản phẩm bàn giao, milestone và cách cân bằng đóng góp.
+dựa trên kiến trúc mục tiêu PHP + Python + CSDL/kho tệp, để biết module,
+sản phẩm bàn giao, milestone và tiêu chí nghiệm thu. Demo hiện tại vẫn dùng
+Node.js; kiến trúc mục tiêu chưa được triển khai trong demo.
 
 Xem [sơ đồ kiến trúc hệ thống và phân công vai trò](docs/SO-DO-KIEN-TRUC-VA-PHAN-CONG.md)
 để phân biệt kiến trúc demo đang chạy với kiến trúc mục tiêu.
+
+Skills hướng dẫn cho nhóm nằm trong [.agents/skills/](.agents/skills/). Skill
+`php-backend` dành cho phần PHP mục tiêu; `feature-development` dành cho demo
+Node.js hiện tại.
 
 ## Lưu ý
 

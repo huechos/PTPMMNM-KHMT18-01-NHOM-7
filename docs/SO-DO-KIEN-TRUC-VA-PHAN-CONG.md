@@ -64,154 +64,158 @@ Giới hạn của demo:
 
 | Màu | Thành viên | Nhóm nhiệm vụ |
 |---|---|---|
-| Xanh dương | **Mạc Đức Thắng** | Giao diện người xem và Studio |
-| Cam | **Nguyễn Việt Hoàng** | Backend, xác thực, API và đồng bộ |
-| Xanh lá | **Nguyễn Trung Kiên** | SQLite và dữ liệu |
-| Tím | **Cao Minh Hưng** | Rule, ML/AI và quyết định kiểm duyệt |
+| Xanh dương | **Mạc Đức Thắng** | Luồng người dùng và giao diện web |
+| Cam | **Nguyễn Việt Hoàng** | Ứng dụng PHP, nghiệp vụ kiểm duyệt và API |
+| Xanh lá | **Nguyễn Trung Kiên** | CSDL/kho tệp, dữ liệu và thống kê |
+| Tím | **Cao Minh Hưng** | Dịch vụ Python, phân loại spam và đánh giá |
 
 ```mermaid
 flowchart TB
-    subgraph Presentation["Tầng trình bày"]
-        Web["Trang người xem<br/>HTML / CSS / JavaScript"]
-        Studio["Studio moderator / admin"]
+    subgraph top[" "]
+        direction LR
+        User["NGƯỜI DÙNG / GIAO DIỆN WEB<br/>Gửi bình luận mới"]
+        PHP["ỨNG DỤNG PHP<br/>Quản lý bài đăng, nhận bình luận,<br/>xếp hàng chờ và kiểm duyệt"]
+        Python["DỊCH VỤ PYTHON<br/>Phân loại spam"]
+        User <-->|"Web: gửi bình luận / trạng thái"| PHP
+        PHP <-->|"JSON: nội dung + mã yêu cầu / nhãn"| Python
     end
-
-    subgraph Application["Tầng ứng dụng"]
-        Auth["Xác thực & phân quyền"]
-        CommentAPI["API bình luận"]
-        ModerationAPI["API kiểm duyệt"]
-        StreamAPI["API livestream"]
-        Sync["REST + SSE/WebSocket"]
+    subgraph bottom[" "]
+        direction LR
+        Dataset["NHẬP DỮ LIỆU<br/>Bình luận tiếng Việt có nhãn,<br/>gồm nội dung hợp lệ có liên kết"]
+        Store[("CSDL / KHO TỆP<br/>Bài đăng, bình luận, nhãn,<br/>kết quả, quyết định, lịch sử")]
+        API["ĐẦU RA DÙNG LẠI<br/>API kiểm bình luận<br/>Trả trạng thái cho trang khác"]
+        Dataset --> Store
+        Store ~~~ API
     end
-
-    subgraph Domain["Tầng nghiệp vụ"]
-        RuleEngine["Rule Engine"]
-        ModelEngine["ML/AI Inference"]
-        Decision["Hợp nhất kết quả"]
-        ActionLog["Lịch sử thao tác"]
-    end
-
-    subgraph Data["Tầng dữ liệu"]
-        SQLite[("SQLite")]
-        Users["users"]
-        Comments["comments"]
-        Results["moderation_results"]
-        Actions["moderation_actions"]
-        Streams["streams"]
-        Models["model_runs"]
-        SQLite --- Users
-        SQLite --- Comments
-        SQLite --- Results
-        SQLite --- Actions
-        SQLite --- Streams
-        SQLite --- Models
-    end
-
-    Web --> Auth
-    Studio --> Auth
-    Web --> CommentAPI
-    Studio --> ModerationAPI
-    Studio --> StreamAPI
-
-    Auth --> SQLite
-    CommentAPI --> Comments
-    CommentAPI --> RuleEngine
-    CommentAPI --> ModelEngine
-    RuleEngine --> Decision
-    ModelEngine --> Decision
-    Decision --> Comments
-    Decision --> Results
-    ModerationAPI --> Decision
-    ModerationAPI --> ActionLog
-    ActionLog --> Actions
-    Decision --> Sync
-    Sync --> Web
-    Sync --> Studio
+    PHP <-->|"SQL"| Store
+    PHP -->|"Cung cấp qua web"| API
+    PHP -.->|"Python lỗi/quá hạn: lưu chờ duyệt;<br/>cho thử lại hoặc xử lý thủ công"| Store
 
     classDef thang fill:#DBEAFE,stroke:#2563EB,color:#1E3A5F,stroke-width:2px
     classDef hoang fill:#FFEDD5,stroke:#EA580C,color:#7C2D12,stroke-width:2px
     classDef kien fill:#DCFCE7,stroke:#16A34A,color:#14532D,stroke-width:2px
     classDef hung fill:#F3E8FF,stroke:#9333EA,color:#581C87,stroke-width:2px
 
-    class Web,Studio thang
-    class Auth,CommentAPI,ModerationAPI,StreamAPI,Sync,ActionLog hoang
-    class SQLite,Users,Comments,Results,Actions,Streams,Models kien
-    class RuleEngine,ModelEngine,Decision hung
+    class User thang
+    class PHP,API hoang
+    class Store,Dataset kien
+    class Python hung
 ```
 
-Luồng kiểm duyệt mục tiêu:
+### Luồng dữ liệu và kiểm duyệt
+
+1. Quản trị viên tạo bài đăng mẫu; người dùng mở bài và gửi bình luận gắn với
+   đúng `post_id`. Ứng dụng từ chối nội dung trống ở phía server.
+2. PHP lưu yêu cầu/bình luận trước khi gọi dịch vụ Python bằng JSON; Python trả
+   nhãn phân loại. Kết quả phân loại được lưu riêng với quyết định hiển thị.
+3. Nếu Python lỗi hoặc quá thời gian chờ, PHP vẫn giữ bình luận đã lưu ở trạng
+   thái chờ kiểm duyệt, báo lỗi rõ ràng và cho thử lại hoặc xử lý thủ công.
+   Thử lại dùng cùng mã yêu cầu/idempotency key để không tạo bản ghi trùng.
+4. Người duyệt lọc hàng chờ theo bài, thời gian hoặc trạng thái; xem nội dung
+   gốc, chọn **Cho đăng** hoặc **Ẩn bình luận**, nhập lý do. Trang bài đăng chỉ
+   phản ánh quyết định sau khi lưu thành công.
+5. Quyết định mới và mọi lần sửa được ghi lịch sử gồm trạng thái trước/sau,
+   người xử lý, thời điểm và lý do. Người có quyền có thể tìm bình luận đã xử
+   lý và khôi phục bình luận bị giữ nhầm.
+6. API kiểm bình luận cho phép trang mẫu khác gửi bình luận và nhận lại trạng
+   thái; không cung cấp nội dung ẩn/chờ cho người xem không có quyền.
 
 ```mermaid
 sequenceDiagram
-    actor Viewer as Người xem
-    participant API as Backend API
-    participant DB as SQLite
-    participant AI as Rule + ML/AI
-    actor Moderator as Moderator/Admin
-    participant Sync as SSE/WebSocket
+    actor Viewer as Người dùng
+    participant PHP as Ứng dụng PHP
+    participant DB as CSDL / kho tệp
+    participant Py as Dịch vụ Python
+    actor Mod as Người duyệt
 
-    Viewer->>API: Gửi bình luận
-    API->>API: Xác thực phiên và validate
-    API->>DB: Lưu comment pending
-    API->>AI: Chạy rule và mô hình
-    AI-->>API: Trạng thái gợi ý + confidence + reason
-    API->>DB: Lưu moderation_result
-    API-->>Sync: Cập nhật hàng đợi/nội dung
-    Sync-->>Moderator: Hiển thị held khi cần duyệt
-    Moderator->>API: Duyệt/xoá/khôi phục/chặn
-    API->>DB: Ghi action log trước/sau
-    API->>DB: Cập nhật trạng thái cuối
-    API-->>Sync: Broadcast trạng thái
-    Sync-->>Viewer: Chỉ gửi/comment visible
+    Viewer->>PHP: Gửi bình luận + post_id + mã yêu cầu
+    PHP->>PHP: Từ chối nếu nội dung trống
+    PHP->>DB: Lưu bình luận gắn bài (chống trùng mã yêu cầu)
+    PHP->>Py: JSON phân loại spam
+    alt Python phản hồi
+        Py-->>PHP: Nhãn phân loại
+        PHP->>DB: Lưu nhãn và trạng thái chờ/đã đăng
+    else Python lỗi hoặc quá hạn
+        PHP->>DB: Giữ trạng thái chờ kiểm duyệt
+        PHP-->>Viewer: Báo lỗi, bình luận đã được lưu
+        Mod->>PHP: Thử lại cùng mã hoặc xử lý thủ công
+    end
+    PHP-->>Viewer: Trả trạng thái hiện tại
+    Mod->>PHP: Cho đăng / Ẩn + lý do
+    PHP->>DB: Lưu quyết định và lịch sử trước/sau
+    PHP-->>Viewer: Cập nhật sau khi lưu thành công
 ```
-
-Server là nguồn tin cậy cuối cho trạng thái bình luận. Frontend không tự tuyên bố
-một tin đã được duyệt trước khi nhận xác nhận từ backend.
 
 ## 3. Phân công vai trò
 
-| Vai trò | Thành viên | Phạm vi phụ trách chính | Sản phẩm bàn giao |
+| Thành viên / màu | Vai trò và phần trong sơ đồ | Trách nhiệm theo yêu cầu | Sản phẩm bàn giao |
 |---|---|---|---|
-| Người xem và giao diện | **Mạc Đức Thắng** | Đăng ký/đăng nhập giao diện; trang livestream; gửi bình luận; hiển thị `visible`; responsive và accessibility | Component/trang viewer, Studio cơ bản, xử lý loading/lỗi/rỗng, luồng người dùng |
-| Backend và phân quyền | **Nguyễn Việt Hoàng** | Account/session; role viewer/moderator/admin; middleware; API comment/moderation; thao tác duyệt | Route/controller/service, authorization, API contract, tài liệu bảo mật |
-| Cơ sở dữ liệu và dữ liệu | **Nguyễn Trung Kiên** | ERD; migration SQLite; seed/backup; repository truy vấn; thống kê | Schema/migration, ERD, dữ liệu mẫu, query dashboard/action log |
-| ML/AI, chất lượng và đặc tả | **Cao Minh Hưng** | Dataset; tiền xử lý; rule; mô hình; inference; ngưỡng; metric và tài liệu giới hạn | Dataset/quy trình tiền xử lý, model artifact, script train/inference, precision/recall/F1 |
+| **Mạc Đức Thắng** · xanh dương | Luồng người dùng / giao diện web | Danh sách và trang bài đăng; form bình luận từ chối rỗng; hiển thị chờ/đã đăng; hàng chờ lọc theo bài, thời gian, trạng thái; xem nội dung gốc; nút “Cho đăng”, “Ẩn bình luận”; thông báo trạng thái mới và giữ bộ lọc; responsive, nhãn truy cập và bàn phím | Giao diện viewer/moderator, kiểm tra UI desktop/mobile và bàn phím, xử lý loading/lỗi/rỗng, an toàn hiển thị văn bản |
+| **Nguyễn Việt Hoàng** · cam | Ứng dụng PHP và API dùng lại | Quản lý bài mẫu; xác thực bình luận và `post_id`; gọi Python qua JSON; lưu kết quả; thao tác duyệt/ẩn/khôi phục có lý do; phân quyền; lịch sử trước/sau, người xử lý và thời điểm; API cho trang mẫu khác; timeout, retry idempotent và phản hồi lỗi | Route/service PHP, API contract, kiểm tra quyền và dữ liệu, xử lý lỗi Python, idempotency, tài liệu API |
+| **Nguyễn Trung Kiên** · xanh lá | CSDL/kho tệp và nhập dữ liệu | Mô hình hóa bài đăng, bình luận, nhãn, kết quả phân loại, trạng thái/quyết định, lịch sử và mã yêu cầu; nhập tập bình luận tiếng Việt được phép chia sẻ, gồm nội dung hợp lệ có liên kết; truy vấn số chờ/đã duyệt/ẩn và thống kê | ERD/schema SQL hoặc cấu trúc kho tệp đã thống nhất, migration/seed, tập dữ liệu có nhãn và nguồn, truy vấn thống kê, kiểm tra không trùng |
+| **Cao Minh Hưng** · tím | Dịch vụ Python | Endpoint phân loại spam qua JSON; nhãn và định dạng phản hồi thống nhất; kiểm thử nội dung hợp lệ có liên kết và quảng cáo lặp; tạo tập đánh giá riêng; đo spam bỏ lọt và nội dung hợp lệ bị giữ nhầm; mô tả lỗi để PHP chuyển sang hàng chờ | Dịch vụ Python, contract JSON, tập kiểm thử có nhãn, báo cáo số đo lỗi phân loại và hướng dẫn chạy |
 
 ## 4. Ranh giới trách nhiệm
 
-### Mạc Đức Thắng - Viewer UI
+### Mạc Đức Thắng - Giao diện
 
-- Hiển thị dữ liệu do server xác nhận.
-- Gọi API và xử lý session phía giao diện.
-- Không lưu quyền moderator và không tự thay đổi trạng thái kiểm duyệt.
-- Phối hợp backend để thống nhất request/response và trạng thái lỗi.
+- Trạng thái trong giao diện chỉ cập nhật thành công sau khi PHP xác nhận đã lưu.
+- Sau thao tác duyệt, giữ bộ lọc bài/thời gian/trạng thái đang chọn.
+- Render bình luận như văn bản thuần; không chèn nội dung người dùng thành HTML.
+- Hiển thị thông báo bằng chữ cho đang xử lý, lỗi, chưa có kết quả và thành công.
 
-### Nguyễn Việt Hoàng - Backend/API
+### Nguyễn Việt Hoàng - PHP/API
 
-- Là chủ sở hữu API contract và luồng xác thực.
-- Thực thi authorization ở server, không tin tưởng quyền ở giao diện.
-- Xác thực request và giới hạn dữ liệu đầu vào.
-- Ghi action log trước/sau khi moderator thay đổi trạng thái.
+- PHP là nguồn tin cậy cho trạng thái cuối; validate nội dung và liên kết bài ở server.
+- Chỉ người có quyền mới được duyệt, ẩn, sửa quyết định hoặc xem lịch sử.
+- Khi Python lỗi/quá hạn, không mất bình luận: đánh dấu chờ, báo trạng thái,
+  cho retry hoặc xử lý thủ công; retry giữ mã yêu cầu để tránh bản ghi trùng.
+- Mọi thay đổi quyết định ghi trạng thái trước/sau, người thao tác, thời điểm
+  và lý do.
 
-### Nguyễn Trung Kiên - Database/Data
+### Nguyễn Trung Kiên - CSDL/Dữ liệu
 
-- Thiết kế schema và migration có thể tạo lại.
-- Dùng truy vấn tham số hóa, foreign key và index phù hợp.
-- Quản lý seed, reset demo, backup và chính sách lưu trữ.
-- Cung cấp truy vấn cho dashboard và thống kê kiểm duyệt.
+- Chọn SQL hoặc kho tệp theo thống nhất nhóm; bảo đảm lưu bền và có thể truy vết.
+- Lưu riêng nhãn phân loại và quyết định của người duyệt, không ghi đè nhãn gốc.
+- Dùng truy vấn tham số hóa nếu chọn SQL; ràng buộc duy nhất cho mã yêu cầu.
+- Bảo đảm dữ liệu thống kê có nhãn chuẩn để tính spam bỏ lọt và hợp lệ bị giữ nhầm.
 
-### Cao Minh Hưng - Moderation/ML
+### Cao Minh Hưng - Python/Phân loại
 
-- Tách rule, cấu hình và model artifact khỏi database.
-- Chuẩn hoá tiếng Việt, link, spam và nội dung bị chặn.
-- Lưu model version, confidence và reason cho mỗi kết quả.
-- Báo cáo metric trên tập test riêng; kết quả con người có quyền ghi đè.
+- Dịch vụ chỉ phân loại; không tự ghi hoặc đổi quyết định duyệt trong CSDL.
+- Dùng nội dung tiếng Việt được phép chia sẻ; đánh giá riêng các liên kết hợp lệ.
+- Hợp đồng lỗi/time-out phải được PHP xử lý thành trạng thái chờ kiểm duyệt.
+- Báo cáo rõ cách tính spam bỏ lọt (false negative) và nội dung hợp lệ bị giữ nhầm
+  (false positive) trên tập có nhãn.
 
-## 5. Kiểm soát tích hợp
+## 5. Tiêu chí nghiệm thu theo yêu cầu
 
-- Thay đổi API hoặc schema phải thông báo cả nhóm và cần ít nhất một reviewer.
-- Frontend/UI chỉ phụ thuộc contract, không truy cập trực tiếp SQLite.
-- Backend kiểm tra role và trạng thái; không dựa vào tên người dùng do client gửi.
-- Rule/ML chỉ tạo gợi ý hoặc trạng thái tự động theo chính sách; moderator/admin
-  kiểm soát hành động cuối và giữ nhật ký.
-- Mỗi vai trò có ít nhất một test trong miền phụ trách.
+1. **Bài đăng và bình luận:** quản trị viên tạo được bài mẫu; người dùng gửi bình
+   luận không rỗng và bình luận được lưu đúng bài; giao diện thể hiện đang chờ
+   hoặc đã đăng.
+2. **Phân loại:** PHP gọi Python bằng JSON, lưu kết quả; chỉ nội dung hợp lệ theo
+   quy tắc đã công bố được đăng; mục nghi spam vào hàng chờ. Khi Python lỗi hoặc
+   quá hạn, bình luận vẫn được lưu và chờ kiểm duyệt.
+3. **Hàng chờ:** lọc theo bài, thời gian, trạng thái; xem nội dung gốc; “Cho đăng”
+   hoặc “Ẩn bình luận” cần lý do; bài đăng phản ánh trạng thái mới sau khi lưu.
+4. **Sửa và lịch sử:** người có quyền tìm bình luận đã xử lý, khôi phục nếu giữ
+   nhầm; xem người xử lý, thời điểm và lý do trước/sau mỗi lần sửa.
+5. **Thống kê và tích hợp:** hiển thị số chờ/đã duyệt/ẩn, spam bỏ lọt và nội dung
+   hợp lệ bị giữ nhầm trên tập có nhãn; trang khác dùng API gửi bình luận và nhận trạng thái.
+6. **An toàn và trải nghiệm:** dữ liệu tiếng Việt được phép chia sẻ, có nội dung
+   hợp lệ kèm liên kết; bình luận hiển thị dạng văn bản an toàn; giao diện responsive,
+   bàn phím truy cập được, có trạng thái xử lý/lỗi/rỗng.
+7. **Ca demo bắt buộc:** gửi “Tài liệu buổi 2 ở link này” và một quảng cáo lặp;
+   nếu bình luận hợp lệ bị giữ thì người duyệt cho đăng được và lịch sử ghi quyết
+   định mới; báo cáo số spam bỏ lọt và số bình luận hợp lệ bị giữ.
+8. **Retry:** cố ý làm Python lỗi/quá hạn, xác nhận bình luận gốc còn lưu, có thể
+   thử lại hoặc xử lý thủ công, retry không sinh bình luận trùng.
+
+## 6. Kiểm soát tích hợp
+
+- Thống nhất trước API JSON, trạng thái, quy tắc nhãn và công nghệ lưu trữ.
+- Frontend chỉ gọi PHP API; không truy cập Python hoặc CSDL trực tiếp.
+- PHP gọi Python qua contract JSON có timeout rõ ràng; PHP kiểm tra và lưu kết quả.
+- Thay đổi schema, API hoặc nhãn phải được cả nhóm review; mỗi miền có test tích hợp.
+- Demo hiện tại trong `demo/` vẫn là Node.js/JSON/SSE; PHP, Python và CSDL nêu
+  trong phần này là kiến trúc mục tiêu, chưa phải chức năng đã triển khai.
