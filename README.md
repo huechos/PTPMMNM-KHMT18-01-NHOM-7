@@ -64,9 +64,14 @@ từ thiết bị khác nằm trong [demo/README.MD](demo/README.MD).
 |-- .agents/skills/       Skills phát triển, kiểm thử, moderation, docs, Git, review, security
 |-- demo/                 Ứng dụng livestream và Studio chạy bằng Node.js
 |-- docs/
-|   `-- FILTER-DESIGN.md  Thiết kế bộ lọc bình luận
+|   |-- FILTER-DESIGN.md       Thiết kế bộ lọc bình luận
+|   `-- PHAN-CONG-CONG-VIEC.md Phân công nhóm bốn người
 `-- README.md             Hướng dẫn cài đặt và chạy dự án
 ```
+
+Xem [phân công đề tài chính thức cho nhóm 4 người](docs/PHAN-CONG-CONG-VIEC.md),
+dựa trên kiến trúc Node.js + JavaScript + SQLite + ML/AI, để biết module,
+sản phẩm bàn giao, milestone và cách cân bằng đóng góp.
 
 ## Lưu ý
 
