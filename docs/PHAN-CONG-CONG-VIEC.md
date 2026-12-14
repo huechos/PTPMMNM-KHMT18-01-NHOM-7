@@ -31,10 +31,10 @@ SQLite Node.js mã nguồn mở như `better-sqlite3` hoặc `sqlite3`.
 
 | Thành viên | Tỷ lệ mục tiêu | Trách nhiệm chính | Sản phẩm bắt buộc |
 |---|---:|---|---|
-| **A - Người xem & giao diện người dùng** | ~25% | Đăng ký/đăng nhập ở giao diện; trang livestream; gửi bình luận; hiển thị bình luận visible; thông báo trạng thái; responsive và accessibility | Các trang/thành phần người xem; xử lý session phía UI; loading, lỗi và dữ liệu rỗng; tài liệu luồng người dùng |
-| **B - Backend, xác thực & phân quyền** | ~25% | Tài khoản; đăng nhập/đăng xuất; role viewer/moderator/admin; middleware bảo vệ API; thao tác duyệt; API bình luận và Studio | Route/controller/service; xác thực server-side; middleware authorization; API contract; tài liệu API và luồng bảo mật |
-| **C - Cơ sở dữ liệu & pipeline dữ liệu** | ~25% | ERD; migration/schema SQLite; user, comment, moderation result, action log, stream, model result; seed và backup; truy vấn thống kê | Schema/migration; repository truy vấn tham số hóa; ERD; seed dataset; truy vấn dashboard và nhật ký kiểm duyệt |
-| **D - ML/AI moderation, chất lượng & đặc tả** | ~25% | Thu thập/chuẩn bị dữ liệu; rule filter; mô hình phân loại bình luận; inference; ngưỡng tin cậy; tự động gợi ý held/removed; kiểm thử classifier | Dataset nguồn và quy trình tiền xử lý; script huấn luyện/inference; model artifact có license; precision/recall/F1 và confusion matrix; tài liệu quyết định |
+| **Mạc Đức Thắng - Người xem & giao diện người dùng** | ~25% | Đăng ký/đăng nhập ở giao diện; trang livestream; gửi bình luận; hiển thị bình luận visible; thông báo trạng thái; responsive và accessibility | Các trang/thành phần người xem; xử lý session phía UI; loading, lỗi và dữ liệu rỗng; tài liệu luồng người dùng |
+| **Nguyễn Việt Hoàng - Backend, xác thực & phân quyền** | ~25% | Tài khoản; đăng nhập/đăng xuất; role viewer/moderator/admin; middleware bảo vệ API; thao tác duyệt; API bình luận và Studio | Route/controller/service; xác thực server-side; middleware authorization; API contract; tài liệu API và luồng bảo mật |
+| **Nguyễn Trung Kiên - Cơ sở dữ liệu & pipeline dữ liệu** | ~25% | ERD; migration/schema SQLite; user, comment, moderation result, action log, stream, model result; seed và backup; truy vấn thống kê | Schema/migration; repository truy vấn tham số hóa; ERD; seed dataset; truy vấn dashboard và nhật ký kiểm duyệt |
+| **Cao Minh Hưng - ML/AI moderation, chất lượng & đặc tả** | ~25% | Thu thập/chuẩn bị dữ liệu; rule filter; mô hình phân loại bình luận; inference; ngưỡng tin cậy; tự động gợi ý held/removed; kiểm thử classifier | Dataset nguồn và quy trình tiền xử lý; script huấn luyện/inference; model artifact có license; precision/recall/F1 và confusion matrix; tài liệu quyết định |
 
 ## Phân rã công việc theo module
 

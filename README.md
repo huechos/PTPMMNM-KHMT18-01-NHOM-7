@@ -65,13 +65,18 @@ từ thiết bị khác nằm trong [demo/README.MD](demo/README.MD).
 |-- demo/                 Ứng dụng livestream và Studio chạy bằng Node.js
 |-- docs/
 |   |-- FILTER-DESIGN.md       Thiết kế bộ lọc bình luận
-|   `-- PHAN-CONG-CONG-VIEC.md Phân công nhóm bốn người
+|   |-- PHAN-CONG-CONG-VIEC.md Phân công nhóm bốn người
+|   `-- SO-DO-KIEN-TRUC-VA-PHAN-CONG.md
+                                Sơ đồ kiến trúc và phân công vai trò
 `-- README.md             Hướng dẫn cài đặt và chạy dự án
 ```
 
 Xem [phân công đề tài chính thức cho nhóm 4 người](docs/PHAN-CONG-CONG-VIEC.md),
 dựa trên kiến trúc Node.js + JavaScript + SQLite + ML/AI, để biết module,
 sản phẩm bàn giao, milestone và cách cân bằng đóng góp.
+
+Xem [sơ đồ kiến trúc hệ thống và phân công vai trò](docs/SO-DO-KIEN-TRUC-VA-PHAN-CONG.md)
+để phân biệt kiến trúc demo đang chạy với kiến trúc mục tiêu.
 
 ## Lưu ý
 
