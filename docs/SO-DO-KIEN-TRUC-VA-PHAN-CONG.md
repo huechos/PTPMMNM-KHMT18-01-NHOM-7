@@ -62,6 +62,13 @@ Giới hạn của demo:
 
 ## 2. Kiến trúc mục tiêu
 
+| Màu | Thành viên | Nhóm nhiệm vụ |
+|---|---|---|
+| Xanh dương | **Mạc Đức Thắng** | Giao diện người xem và Studio |
+| Cam | **Nguyễn Việt Hoàng** | Backend, xác thực, API và đồng bộ |
+| Xanh lá | **Nguyễn Trung Kiên** | SQLite và dữ liệu |
+| Tím | **Cao Minh Hưng** | Rule, ML/AI và quyết định kiểm duyệt |
+
 ```mermaid
 flowchart TB
     subgraph Presentation["Tầng trình bày"]
@@ -120,6 +127,16 @@ flowchart TB
     Decision --> Sync
     Sync --> Web
     Sync --> Studio
+
+    classDef thang fill:#DBEAFE,stroke:#2563EB,color:#1E3A5F,stroke-width:2px
+    classDef hoang fill:#FFEDD5,stroke:#EA580C,color:#7C2D12,stroke-width:2px
+    classDef kien fill:#DCFCE7,stroke:#16A34A,color:#14532D,stroke-width:2px
+    classDef hung fill:#F3E8FF,stroke:#9333EA,color:#581C87,stroke-width:2px
+
+    class Web,Studio thang
+    class Auth,CommentAPI,ModerationAPI,StreamAPI,Sync,ActionLog hoang
+    class SQLite,Users,Comments,Results,Actions,Streams,Models kien
+    class RuleEngine,ModelEngine,Decision hung
 ```
 
 Luồng kiểm duyệt mục tiêu:
