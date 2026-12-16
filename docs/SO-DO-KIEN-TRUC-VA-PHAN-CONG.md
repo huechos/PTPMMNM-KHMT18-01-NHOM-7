@@ -107,6 +107,7 @@ flowchart TB
     class PHP,API orange
     class AI purple
     class DB,DATASET green
+```
 
 ### Luồng dữ liệu và kiểm duyệt
 
