@@ -6,40 +6,35 @@
 ## Kiến trúc mục tiêu
 
 ```mermaid
-%%{init: {"theme": "base", "flowchart": {"htmlLabels": true, "curve": "basis"}, "themeVariables": {"fontSize": "18px"}}}%%
-flowchart TB
-    subgraph USER["LUỒNG NGƯỜI DÙNG"]
+%%{init: {"theme": "base", "flowchart": {"htmlLabels": true, "curve": "linear"}, "themeVariables": {"fontSize": "17px"}}}%%
+flowchart LR
+    subgraph ROW1["LUỒNG XỬ LÝ"]
         direction LR
         U["NGƯỜI DÙNG<br/>Gửi bình luận"]
-        UI["GIAO DIỆN WEB<br/>Xem bài và hàng chờ"]
-        U -->|"Web"| UI
-    end
-
-    subgraph CORE["XỬ LÝ CHÍNH"]
-        direction LR
         PHP["ỨNG DỤNG PHP<br/>Quản lý bài đăng<br/>Kiểm duyệt bình luận"]
         AI["PYTHON / AI<br/>Phân loại spam<br/>Trả nhãn"]
-        UI -->|"Gửi / nhận trạng thái"| PHP
+        U -->|"Web"| PHP
         PHP <-->|"JSON"| AI
     end
 
-    subgraph DATA["DỮ LIỆU VÀ TÍCH HỢP"]
+    subgraph ROW2["DỮ LIỆU VÀ TÍCH HỢP"]
         direction LR
-        DB["CSDL / KHO TỆP<br/>Bài đăng, bình luận<br/>Nhãn, quyết định, lịch sử"]
         DATASET["DỮ LIỆU HUẤN LUYỆN<br/>Bình luận tiếng Việt<br/>Có nhãn và liên kết"]
-        API["API DÙNG LẠI<br/>Cho trang khác<br/>Gửi và kiểm tra bình luận"]
-        DATASET -->|"Nạp dữ liệu"| DB
+        DB["CSDL / KHO TỆP<br/>Bài đăng, bình luận<br/>Nhãn, quyết định, lịch sử"]
+        API["API DÙNG LẠI<br/>Cho trang khác<br/>Gửi và nhận trạng thái"]
+        DATASET -->|"Nạp"| DB
     end
 
     PHP <-->|"SQL"| DB
-    PHP -->|"Cung cấp trạng thái"| API
+    DB -->|"Cho API"| API
+    PHP -->|"Kết quả"| API
 
     classDef blue fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#1E3A5F
     classDef orange fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#7C2D12
     classDef purple fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#581C87
     classDef green fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#14532D
 
-    class U,UI blue
+    class U blue
     class PHP,API orange
     class AI purple
     class DB,DATASET green
