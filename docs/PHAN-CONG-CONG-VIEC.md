@@ -17,10 +17,9 @@ bản chính thức, cần tạo module/API/database rõ ràng thay cho các sta
 |---|---|
 | Giao diện | Web responsive cho bài đăng, gửi bình luận và hàng chờ kiểm duyệt |
 | Backend | PHP; quản lý bài/bình luận, hàng chờ, quyết định và API dùng lại |
-| Phân loại | Dịch vụ Python; PHP gửi nội dung bằng JSON, Python trả nhãn spam |
+| Phân loại | Dịch vụ Python tích hợp SWEN AI; PHP gửi nội dung bằng JSON, SWEN AI trả nhãn spam |
 | Dữ liệu | CSDL SQL hoặc kho tệp do nhóm thống nhất; lưu bài, bình luận, nhãn, quyết định và lịch sử |
-| Dữ liệu đánh giá | Bình luận tiếng Việt được phép chia sẻ, có nhãn và gồm nội dung hợp lệ có liên kết |
-| Kiểm thử | API PHP, contract Python, lỗi/time-out/retry, dữ liệu, hàng chờ và UI/UX |
+| Kiểm thử | API PHP, contract Python/SWEN AI, lỗi/time-out/retry, dữ liệu, hàng chờ và UI/UX |
 | Triển khai lớp học | Chạy localhost/LAN; không mô tả là production nếu thiếu HTTPS và vận hành bảo mật |
 
 Thư viện và runtime phải là mã nguồn mở, được ghi trong hướng dẫn cài đặt tương
@@ -33,8 +32,8 @@ hiện tại trong `demo/` vẫn chạy bằng Node.js và không cần package 
 |---|---:|---|---|
 | **Mạc Đức Thắng - Giao diện web** | ~25% | Bài đăng và form gửi bình luận; từ chối bình luận trống; hiển thị chờ/đã đăng; hàng chờ lọc theo bài/thời gian/trạng thái; nút “Cho đăng”, “Ẩn bình luận”; responsive, accessibility và thông báo | Viewer/moderator UI; loading/lỗi/rỗng; keyboard/mobile checks; giao diện giữ bộ lọc sau khi duyệt |
 | **Nguyễn Việt Hoàng - Ứng dụng PHP và API** | ~25% | Quản lý bài mẫu; validate và gắn bình luận đúng bài; gọi Python qua JSON; lưu kết quả; quyền duyệt; sửa quyết định và lịch sử trước/sau; API dùng lại; timeout và retry không trùng | PHP routes/services; API contract; authorization; error handling; idempotency; tài liệu API |
-| **Nguyễn Trung Kiên - CSDL/kho tệp và dữ liệu** | ~25% | Lược đồ lưu bài, bình luận, nhãn, kết quả, quyết định, lịch sử và mã yêu cầu; nhập tập dữ liệu có nhãn; thống kê chờ/đã duyệt/ẩn và lỗi phân loại | ERD/schema hoặc cấu trúc kho tệp; seed; truy vấn thống kê; tập dữ liệu tiếng Việt có nguồn/nhãn |
-| **Cao Minh Hưng - Dịch vụ Python và đánh giá** | ~25% | Endpoint phân loại spam; contract JSON; tập đánh giá riêng; thử nội dung hợp lệ có liên kết và quảng cáo lặp; đo spam bỏ lọt/hợp lệ bị giữ nhầm; phối hợp định nghĩa fallback | Dịch vụ Python; contract; tập kiểm thử có nhãn; báo cáo chỉ số và hướng dẫn chạy |
+| **Nguyễn Trung Kiên - CSDL/kho tệp và dữ liệu** | ~25% | Lược đồ lưu bài, bình luận, nhãn, kết quả, quyết định, lịch sử và mã yêu cầu; thống kê chờ/đã duyệt/ẩn và kết quả phân loại | ERD/schema hoặc cấu trúc kho tệp; seed; truy vấn thống kê; kiểm tra toàn vẹn dữ liệu |
+| **Cao Minh Hưng - Dịch vụ Python, SWEN AI và đánh giá** | ~25% | Tích hợp SWEN AI; endpoint phân loại spam; contract JSON; thử nội dung spam và nội dung hợp lệ; đo spam bỏ lọt/hợp lệ bị giữ nhầm; phối hợp định nghĩa fallback | Dịch vụ Python/SWEN AI; contract; cấu hình ngưỡng; tập kiểm thử; báo cáo chỉ số và hướng dẫn chạy |
 
 ## Phân rã công việc theo module
 
@@ -61,9 +60,12 @@ hiện tại trong `demo/` vẫn chạy bằng Node.js và không cần package 
 - Chuẩn bị dữ liệu tiếng Việt có nhãn, có nội dung hợp lệ kèm liên kết và nguồn cho phép.
 - Thống kê số chờ/đã duyệt/ẩn; hỗ trợ tính spam bỏ lọt và nội dung hợp lệ bị giữ nhầm.
 
-### Cao Minh Hưng - Python/Phân loại
+### Cao Minh Hưng - Python/SWEN AI/Phân loại
 
-- Cung cấp API JSON phân loại spam; không tự ghi quyết định duyệt vào kho dữ liệu.
+- Cung cấp API JSON kết nối SWEN AI để phân loại spam; không tự ghi quyết định duyệt vào kho dữ liệu.
+- Chuẩn hóa dữ liệu đầu vào, tích hợp SWEN AI, định nghĩa ngưỡng và trả nhãn kèm điểm tin cậy.
+- Ghi rõ cách sử dụng SWEN AI, điều kiện truy cập và giới hạn dịch vụ.
+- Không gửi dữ liệu nhạy cảm hoặc bí mật sang SWEN AI.
 - Kiểm tra nội dung hợp lệ có liên kết không bị mặc định xem là spam.
 - Báo cáo tập test riêng, số spam bỏ lọt và số nội dung hợp lệ bị giữ nhầm.
 - Phối hợp PHP để lỗi dịch vụ/time-out được chuyển thành trạng thái chờ.

@@ -67,39 +67,39 @@ Giới hạn của demo:
 | Xanh dương | **Mạc Đức Thắng** | Luồng người dùng và giao diện web |
 | Cam | **Nguyễn Việt Hoàng** | Ứng dụng PHP, nghiệp vụ kiểm duyệt và API |
 | Xanh lá | **Nguyễn Trung Kiên** | CSDL/kho tệp, dữ liệu và thống kê |
-| Tím | **Cao Minh Hưng** | Dịch vụ Python, phân loại spam và đánh giá |
+| Tím | **Cao Minh Hưng** | Dịch vụ Python, tích hợp AI, phân loại spam và đánh giá |
 
 ```mermaid
-flowchart TB
-    subgraph top[" "]
+%%{init: {"theme": "base", "flowchart": {"htmlLabels": true, "curve": "linear"}, "themeVariables": {"fontSize": "12px"}}}%%
+flowchart LR
+    subgraph ROW1["LUỒNG XỬ LÝ"]
         direction LR
-        User["NGƯỜI DÙNG / GIAO DIỆN WEB<br/>Gửi bình luận mới"]
-        PHP["ỨNG DỤNG PHP<br/>Quản lý bài đăng, nhận bình luận,<br/>xếp hàng chờ và kiểm duyệt"]
-        Python["DỊCH VỤ PYTHON<br/>Phân loại spam"]
-        User <-->|"Web: gửi bình luận / trạng thái"| PHP
-        PHP <-->|"JSON: nội dung + mã yêu cầu / nhãn"| Python
+        U["NGƯỜI DÙNG<br/>Gửi bình luận"]
+        PHP["ỨNG DỤNG PHP<br/>Quản lý bài<br/>đăng<br/>Kiểm duyệt<br/>bình luận"]
+        AI["PYTHON / SWEN AI<br/>Phân loại spam<br/>Trả nhãn"]
+        U -->|"Web"| PHP
+        PHP <-->|"JSON"| AI
     end
-    subgraph bottom[" "]
+
+    subgraph ROW2["CSDL VÀ TÍCH HỢP"]
         direction LR
-        Dataset["NHẬP DỮ LIỆU<br/>Bình luận tiếng Việt có nhãn,<br/>gồm nội dung hợp lệ có liên kết"]
-        Store[("CSDL / KHO TỆP<br/>Bài đăng, bình luận, nhãn,<br/>kết quả, quyết định, lịch sử")]
-        API["ĐẦU RA DÙNG LẠI<br/>API kiểm bình luận<br/>Trả trạng thái cho trang khác"]
-        Dataset --> Store
-        Store ~~~ API
+        DB["CSDL/KHO TỆP<br/>Bài đăng,<br/>bình luận<br/>Nhãn,<br/>quyết định,<br/>lịch sử"]
+        API["API DÙNG LẠI<br/>Cho trang khác<br/>Gửi và nhận<br/>trạng thái"]
     end
-    PHP <-->|"SQL"| Store
-    PHP -->|"Cung cấp qua web"| API
-    PHP -.->|"Python lỗi/quá hạn: lưu chờ duyệt;<br/>cho thử lại hoặc xử lý thủ công"| Store
 
-    classDef thang fill:#DBEAFE,stroke:#2563EB,color:#1E3A5F,stroke-width:2px
-    classDef hoang fill:#FFEDD5,stroke:#EA580C,color:#7C2D12,stroke-width:2px
-    classDef kien fill:#DCFCE7,stroke:#16A34A,color:#14532D,stroke-width:2px
-    classDef hung fill:#F3E8FF,stroke:#9333EA,color:#581C87,stroke-width:2px
+    PHP <-->|"SQL"| DB
+    DB -->|"Cho API"| API
+    PHP -->|"Kết quả"| API
 
-    class User thang
-    class PHP,API hoang
-    class Store,Dataset kien
-    class Python hung
+    classDef blue fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#1E3A5F
+    classDef orange fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#7C2D12
+    classDef purple fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#581C87
+    classDef green fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#14532D
+
+    class U blue
+    class PHP,API orange
+    class AI purple
+    class DB green
 ```
 
 ### Luồng dữ liệu và kiểm duyệt
@@ -152,8 +152,8 @@ sequenceDiagram
 |---|---|---|---|
 | **Mạc Đức Thắng** · xanh dương | Luồng người dùng / giao diện web | Danh sách và trang livestream; form bình luận từ chối rỗng; hiển thị chờ/đã đăng; hàng chờ lọc theo bài, thời gian, trạng thái; xem nội dung gốc; nút “Cho đăng”, “Ẩn bình luận”; thông báo trạng thái mới và giữ bộ lọc; responsive, nhãn truy cập và bàn phím | Giao diện viewer/moderator, kiểm tra UI desktop/mobile và bàn phím, xử lý loading/lỗi/rỗng, an toàn hiển thị văn bản |
 | **Nguyễn Việt Hoàng** · cam | Ứng dụng PHP và API dùng lại | Quản lý bài mẫu; xác thực bình luận và `post_id`; gọi Python qua JSON; lưu kết quả; thao tác duyệt/ẩn/khôi phục có lý do; phân quyền; lịch sử trước/sau, người xử lý và thời điểm; API cho trang mẫu khác; timeout, retry idempotent và phản hồi lỗi | Route/service PHP, API contract, kiểm tra quyền và dữ liệu, xử lý lỗi Python, idempotency, tài liệu API |
-| **Nguyễn Trung Kiên** · xanh lá | CSDL/kho tệp và nhập dữ liệu | Mô hình hóa bài đăng, bình luận, nhãn, kết quả phân loại, trạng thái/quyết định, lịch sử và mã yêu cầu; nhập tập bình luận tiếng Việt được phép chia sẻ, gồm nội dung hợp lệ có liên kết; truy vấn số chờ/đã duyệt/ẩn và thống kê | ERD/schema SQL hoặc cấu trúc kho tệp đã thống nhất, migration/seed, tập dữ liệu có nhãn và nguồn, truy vấn thống kê, kiểm tra không trùng |
-| **Cao Minh Hưng** · tím | Dịch vụ Python | Endpoint phân loại spam qua JSON; nhãn và định dạng phản hồi thống nhất; kiểm thử nội dung hợp lệ có liên kết và quảng cáo lặp; tạo tập đánh giá riêng; đo spam bỏ lọt và nội dung hợp lệ bị giữ nhầm; mô tả lỗi để PHP chuyển sang hàng chờ | Dịch vụ Python, contract JSON, tập kiểm thử có nhãn, báo cáo số đo lỗi phân loại và hướng dẫn chạy |
+| **Nguyễn Trung Kiên** · xanh lá | CSDL/kho tệp và dữ liệu | Mô hình hóa bài đăng, bình luận, nhãn, kết quả phân loại, trạng thái/quyết định, lịch sử và mã yêu cầu; truy vấn số chờ/đã duyệt/ẩn và thống kê | ERD/schema SQL hoặc cấu trúc kho tệp đã thống nhất, migration/seed, truy vấn thống kê, kiểm tra không trùng |
+| **Cao Minh Hưng** · tím | Dịch vụ Python và tích hợp SWEN AI | Tích hợp SWEN AI để phân loại bình luận; chuẩn hóa dữ liệu đầu vào; endpoint phân loại qua JSON; kiểm thử nội dung hợp lệ có liên kết và quảng cáo lặp; đo spam bỏ lọt và nội dung hợp lệ bị giữ nhầm; mô tả lỗi để PHP chuyển sang hàng chờ | Dịch vụ Python/SWEN AI, contract JSON, tập kiểm thử, báo cáo số đo lỗi phân loại và hướng dẫn chạy |
 
 ## 4. Ranh giới trách nhiệm
 
@@ -180,9 +180,13 @@ sequenceDiagram
 - Dùng truy vấn tham số hóa nếu chọn SQL; ràng buộc duy nhất cho mã yêu cầu.
 - Bảo đảm dữ liệu thống kê có nhãn chuẩn để tính spam bỏ lọt và hợp lệ bị giữ nhầm.
 
-### Cao Minh Hưng - Python/Phân loại
+### Cao Minh Hưng - Python/SWEN AI/Phân loại
 
-- Dịch vụ chỉ phân loại; không tự ghi hoặc đổi quyết định duyệt trong CSDL.
+- Dịch vụ SWEN AI/Python chỉ phân loại; không tự ghi hoặc đổi quyết định duyệt trong CSDL.
+- Tích hợp SWEN AI theo tài liệu và điều kiện sử dụng của dịch vụ.
+- Không gửi dữ liệu nhạy cảm hoặc bí mật cho dịch vụ SWEN AI; giới hạn
+  payload gồm nội dung bình luận cần phân loại và mã yêu cầu không chứa thông tin riêng.
+- Chuẩn hóa kết quả thành nhãn, điểm tin cậy và lý do ngắn khi mô hình hỗ trợ.
 - Dùng nội dung tiếng Việt được phép chia sẻ; đánh giá riêng các liên kết hợp lệ.
 - Hợp đồng lỗi/time-out phải được PHP xử lý thành trạng thái chờ kiểm duyệt.
 - Báo cáo rõ cách tính spam bỏ lọt (false negative) và nội dung hợp lệ bị giữ nhầm
@@ -196,6 +200,8 @@ sequenceDiagram
 2. **Phân loại:** PHP gọi Python bằng JSON, lưu kết quả; chỉ nội dung hợp lệ theo
    quy tắc đã công bố được đăng; mục nghi spam vào hàng chờ. Khi Python lỗi hoặc
    quá hạn, bình luận vẫn được lưu và chờ kiểm duyệt.
+   **Cao Minh Hưng** chịu trách nhiệm SWEN AI, dịch vụ Python, contract JSON,
+   cấu hình ngưỡng và báo cáo chất lượng phân loại.
 3. **Hàng chờ:** lọc theo bài, thời gian, trạng thái; xem nội dung gốc; “Cho đăng”
    hoặc “Ẩn bình luận” cần lý do; bài đăng phản ánh trạng thái mới sau khi lưu.
 4. **Sửa và lịch sử:** người có quyền tìm bình luận đã xử lý, khôi phục nếu giữ
