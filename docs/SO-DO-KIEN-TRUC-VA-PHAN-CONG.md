@@ -70,7 +70,7 @@ Giới hạn của demo:
 | Tím | **Cao Minh Hưng** | Dịch vụ Python, tích hợp AI, phân loại spam và đánh giá |
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 32}}}%%
+%%{init: {"themeVariables": {"fontSize": "20px"}, "flowchart": {"htmlLabels": true, "nodeSpacing": 55, "rankSpacing": 52, "curve": "linear"}}}%%
 flowchart TB
     User["NGƯỜI DÙNG<br/>Gửi bình luận mới"]
     PHP["ỨNG DỤNG PHP<br/>Quản lý và kiểm duyệt"]
