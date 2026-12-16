@@ -70,14 +70,14 @@ Giới hạn của demo:
 | Tím | **Cao Minh Hưng** | Dịch vụ Python, tích hợp AI, phân loại spam và đánh giá |
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 18, "rankSpacing": 28}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 32}}}%%
 flowchart TB
-    User["NGƯỜI DÙNG"]
-    PHP["PHP"]
-    AI["PYTHON / AI"]
-    Store["CSDL"]
-    Dataset["DỮ LIỆU"]
-    API["API"]
+    User["NGƯỜI DÙNG<br/>Gửi bình luận mới"]
+    PHP["ỨNG DỤNG PHP<br/>Quản lý và kiểm duyệt"]
+    AI["PYTHON / AI<br/>Lọc và phân loại"]
+    Store["CSDL / KHO TỆP<br/>Lưu bài và lịch sử"]
+    Dataset["DỮ LIỆU HUẤN LUYỆN<br/>Bình luận có nhãn"]
+    API["API DÙNG LẠI<br/>Trả trạng thái"]
 
     User -->|"Web"| PHP
     PHP <-->|"JSON"| AI

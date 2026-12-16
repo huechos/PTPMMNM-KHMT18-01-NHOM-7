@@ -6,14 +6,14 @@
 ## Kiến trúc mục tiêu
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 18, "rankSpacing": 28}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 24, "rankSpacing": 32}}}%%
 flowchart TB
-    U["NGƯỜI DÙNG"]
-    PHP["PHP"]
-    AI["PYTHON / AI"]
-    DB["CSDL"]
-    DATA["DỮ LIỆU"]
-    API["API"]
+    U["NGƯỜI DÙNG<br/>Gửi bình luận mới"]
+    PHP["ỨNG DỤNG PHP<br/>Quản lý và kiểm duyệt"]
+    AI["PYTHON / AI<br/>Lọc và phân loại"]
+    DB["CSDL / KHO TỆP<br/>Lưu bài và lịch sử"]
+    DATA["DỮ LIỆU HUẤN LUYỆN<br/>Bình luận có nhãn"]
+    API["API DÙNG LẠI<br/>Trả trạng thái"]
 
     U -->|"Web"| PHP
     PHP <-->|"JSON"| AI
