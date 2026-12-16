@@ -75,7 +75,7 @@ flowchart LR
     subgraph ROW1["LUỒNG XỬ LÝ"]
         direction LR
         U["NGƯỜI DÙNG<br/>Gửi bình luận"]
-        PHP["ỨNG DỤNG PHP<br/>Quản lý bài đăng<br/>Kiểm duyệt bình luận"]
+        PHP["ỨNG DỤNG PHP<br/>Quản lý bài<br/>đăng<br/>Kiểm duyệt<br/>bình luận"]
         AI["PYTHON / AI<br/>Phân loại spam<br/>Trả nhãn"]
         U -->|"Web"| PHP
         PHP <-->|"JSON"| AI
@@ -83,9 +83,9 @@ flowchart LR
 
     subgraph ROW2["DỮ LIỆU VÀ TÍCH HỢP"]
         direction LR
-        DATASET["DỮ LIỆU HUẤN LUYỆN<br/>Bình luận tiếng Việt<br/>Có nhãn và liên kết"]
-        DB["CSDL / KHO TỆP<br/>Bài đăng, bình luận<br/>Nhãn, quyết định, lịch sử"]
-        API["API DÙNG LẠI<br/>Cho trang khác<br/>Gửi và nhận trạng thái"]
+        DATASET["DỮ LIỆU HL Bình luận tiếng Việt<br/>Có nhãn và<br/>liên kết"]
+        DB["CSDL/KHO TỆP<br/>Bài đăng,<br/>bình luận<br/>Nhãn,<br/>quyết định,<br/>lịch sử"]
+        API["API DÙNG LẠI<br/>Cho trang khác<br/>Gửi và nhận<br/>trạng thái"]
         DATASET -->|"Nạp"| DB
     end
 
