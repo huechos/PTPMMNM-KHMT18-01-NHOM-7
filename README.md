@@ -6,23 +6,20 @@
 ## Kiến trúc mục tiêu
 
 ```mermaid
-flowchart LR
-    U["NGƯỜI DÙNG<br/>Bình luận mới"]
-    UI["GIAO DIỆN WEB<br/>Người xem và người duyệt"]
-    PHP["ỨNG DỤNG PHP<br/>Quản lý bài đăng<br/>Xếp hàng chờ và kiểm duyệt"]
-    PY["DỊCH VỤ PYTHON / AI<br/>Phân loại bình luận và spam"]
-    DB[("CƠ SỞ DỮ LIỆU MỞ<br/>Bài đăng, bình luận<br/>Nhãn, quyết định, lịch sử")]
-    API["API DÙNG LẠI<br/>Cho trang web khác<br/>gửi và kiểm tra bình luận"]
-    DATA["DỮ LIỆU HUẤN LUYỆN<br/>Bình luận tiếng Việt có nhãn"]
+flowchart TB
+    U["NGƯỜI DÙNG<br/>Gửi bình luận"]
+    PHP["PHP<br/>Nhận và kiểm duyệt"]
+    AI["PYTHON + AI<br/>Phân loại"]
+    DB["CSDL / KHO TỆP<br/>Lưu dữ liệu"]
+    DATA["DỮ LIỆU<br/>Bình luận có nhãn"]
+    API["API DÙNG LẠI<br/>Trả trạng thái"]
 
-    U -->|"Gửi bình luận"| UI
-    UI -->|"Web / HTTP"| PHP
-    PHP -->|"JSON"| PY
-    PY -->|"Nhãn phân loại"| PHP
+    U -->|"Web"| PHP
+    PHP <-->|"JSON"| AI
     PHP <-->|"SQL"| DB
-    DATA -->|"Nạp / đánh giá"| DB
-    PHP -->|"Phản hồi và API"| API
-    API -->|"Trạng thái bình luận"| UI
+    DATA -->|"Nạp"| DB
+    DB --> API
+    PHP -->|"Cung cấp"| API
 ```
 
 ## Thành phần hệ thống

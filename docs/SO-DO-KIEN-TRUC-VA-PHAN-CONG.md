@@ -71,30 +71,29 @@ Giới hạn của demo:
 
 ```mermaid
 flowchart TB
-    User["NGƯỜI DÙNG<br/>Bình luận mới"]
-    PHP["ỨNG DỤNG PHP<br/>Xếp hàng chờ, kiểm duyệt"]
-    Python["DỊCH VỤ PYTHON / AI<br/>Phân loại bình luận và spam"]
-    Dataset["NHẬP DỮ LIỆU<br/>Bình luận có nhãn"]
-    Store["CSDL / KHO TỆP<br/>Bình luận, nhãn, quyết định"]
-    API["ĐẦU RA DÙNG LẠI<br/>API kiểm bình luận"]
+    User["NGƯỜI DÙNG<br/>Gửi bình luận"]
+    PHP["PHP<br/>Nhận và kiểm duyệt"]
+    AI["PYTHON + AI<br/>Phân loại"]
+    Store["CSDL / KHO TỆP<br/>Lưu dữ liệu"]
+    Dataset["DỮ LIỆU<br/>Bình luận có nhãn"]
+    API["API DÙNG LẠI<br/>Trả trạng thái"]
 
     User -->|"Web"| PHP
-    PHP -->|"JSON"| Python
-    Python -->|"Nhãn"| PHP
+    PHP <-->|"JSON"| AI
     PHP <-->|"SQL"| Store
-    Dataset --> Store
+    Dataset -->|"Nạp"| Store
     Store --> API
-    PHP -->|"Cung cấp qua web"| API
+    PHP -->|"Cung cấp"| API
 
-    classDef blue fill:#DCEEFF,stroke:#2563EB,color:#1E3A5F,stroke-width:2px
-    classDef orange fill:#FFEAD5,stroke:#EA580C,color:#7C2D12,stroke-width:2px
-    classDef green fill:#DCFCE7,stroke:#16A34A,color:#14532D,stroke-width:2px
-    classDef purple fill:#F3E8FF,stroke:#9333EA,color:#581C87,stroke-width:2px
+    classDef blue fill:#DCEEFF,stroke:#2563EB,color:#1E3A5F
+    classDef orange fill:#FFEAD5,stroke:#EA580C,color:#7C2D12
+    classDef green fill:#DCFCE7,stroke:#16A34A,color:#14532D
+    classDef purple fill:#F3E8FF,stroke:#9333EA,color:#581C87
 
     class User blue
     class PHP,API orange
-    class Dataset,Store green
-    class Python purple
+    class Store,Dataset green
+    class AI purple
 ```
 
 ### Luồng dữ liệu và kiểm duyệt
