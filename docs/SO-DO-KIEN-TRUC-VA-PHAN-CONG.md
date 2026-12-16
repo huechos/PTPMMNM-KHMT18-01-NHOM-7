@@ -70,7 +70,7 @@ Giới hạn của demo:
 | Tím | **Cao Minh Hưng** | Dịch vụ Python, tích hợp AI, phân loại spam và đánh giá |
 
 ```mermaid
-%%{init: {"theme": "base", "flowchart": {"htmlLabels": true, "curve": "linear"}, "themeVariables": {"fontSize": "17px"}}}%%
+%%{init: {"theme": "base", "flowchart": {"htmlLabels": true, "curve": "linear"}, "themeVariables": {"fontSize": "20px"}}}%%
 flowchart LR
     subgraph ROW1["LUỒNG XỬ LÝ"]
         direction LR
