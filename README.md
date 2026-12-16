@@ -12,17 +12,15 @@ flowchart LR
         direction LR
         U["NGƯỜI DÙNG<br/>Gửi bình luận"]
         PHP["ỨNG DỤNG PHP<br/>Quản lý bài đăng<br/>Kiểm duyệt bình luận"]
-        AI["PYTHON / AI<br/>Phân loại spam<br/>Trả nhãn"]
+        AI["PYTHON / SWEN AI<br/>Phân loại spam<br/>Trả nhãn"]
         U -->|"Web"| PHP
         PHP <-->|"JSON"| AI
     end
 
-    subgraph ROW2["DỮ LIỆU VÀ TÍCH HỢP"]
+    subgraph ROW2["CSDL VÀ TÍCH HỢP"]
         direction LR
-        DATASET["DỮ LIỆU HUẤN LUYỆN<br/>Bình luận tiếng Việt<br/>Có nhãn và liên kết"]
         DB["CSDL / KHO TỆP<br/>Bài đăng, bình luận<br/>Nhãn, quyết định, lịch sử"]
         API["API DÙNG LẠI<br/>Cho trang khác<br/>Gửi và nhận trạng thái"]
-        DATASET -->|"Nạp"| DB
     end
 
     PHP <-->|"SQL"| DB
@@ -37,7 +35,7 @@ flowchart LR
     class U blue
     class PHP,API orange
     class AI purple
-    class DB,DATASET green
+    class DB green
 ```
 
 ## Thành phần hệ thống
@@ -46,17 +44,16 @@ flowchart LR
 |---|---|
 | Giao diện web | Cho người xem gửi bình luận; cho người duyệt xem hàng chờ, lọc, duyệt, ẩn hoặc khôi phục |
 | Ứng dụng PHP | Đầu mối của hệ thống, kiểm tra dữ liệu, gọi Python, lưu kết quả, thực hiện quyết định kiểm duyệt |
-| Dịch vụ Python/AI | Nhận nội dung bằng JSON, sử dụng mô hình AI để phân loại spam và trả nhãn cho PHP |
-| CSDL | Lưu bền bài đăng, bình luận, nhãn phân loại, quyết định, lịch sử và mã yêu cầu |
-| Dữ liệu huấn luyện | Bình luận tiếng Việt có nhãn, gồm cả bình luận hợp lệ có liên kết |
+| Dịch vụ Python/SWEN AI | Nhận nội dung bằng JSON, sử dụng SWEN AI để phân loại spam và trả nhãn cho PHP |
+| CSDL/kho dữ liệu | Lưu bài đăng, bình luận, nhãn, quyết định, lịch sử và kết quả kiểm tra |
 | API dùng lại | Cho ứng dụng hoặc trang khác gửi bình luận và nhận trạng thái xử lý |
 
 ## Luồng xử lý
 
 1. Quản trị viên tạo bài đăng; người dùng mở bài đăng và gửi bình luận không rỗng.
 2. PHP xác thực `post_id`, nội dung và mã yêu cầu, sau đó lưu bình luận vào CSDL.
-3. PHP gửi nội dung đến dịch vụ Python/AI qua hợp đồng JSON có giới hạn thời gian chờ.
-4. Mô hình AI/Python trả nhãn phân loại; PHP lưu nhãn và kết quả riêng khỏi quyết định của người duyệt.
+3. PHP gửi nội dung đến dịch vụ Python/SWEN AI qua hợp đồng JSON có giới hạn thời gian chờ.
+4. SWEN AI/Python trả nhãn phân loại; PHP lưu nhãn và kết quả riêng khỏi quyết định của người duyệt.
 5. Bình luận đạt ngưỡng nghi spam vào hàng chờ; bình luận hợp lệ được ghi nhận đã đăng.
 6. Người duyệt xem nội dung gốc, chọn **Cho đăng** hoặc **Ẩn bình luận**, đồng thời nhập lý do.
 7. PHP ghi trạng thái trước/sau, người xử lý, thời điểm và lý do; người có quyền có thể khôi phục quyết định.
@@ -68,8 +65,8 @@ flowchart LR
 |---|---|
 | Mạc Đức Thắng | Giao diện người dùng, trang bài đăng, form bình luận, hàng chờ kiểm duyệt và trải nghiệm desktop/mobile |
 | Nguyễn Việt Hoàng | Ứng dụng PHP, nghiệp vụ API, xác thực dữ liệu, phân quyền, retry/idempotency và lịch sử quyết định |
-| Nguyễn Trung Kiên | CSDL mở/kho dữ liệu, schema, nhập dữ liệu có nhãn, truy vấn thống kê và kiểm tra toàn vẹn dữ liệu |
-| Cao Minh Hưng | Dịch vụ Python và AI, API phân loại JSON, mô hình/ngưỡng phân loại, tập kiểm thử, false positive/false negative và báo cáo đánh giá |
+| Nguyễn Trung Kiên | CSDL mở/kho dữ liệu, schema, truy vấn thống kê và kiểm tra toàn vẹn dữ liệu |
+| Cao Minh Hưng | Dịch vụ Python và SWEN AI, API phân loại JSON, ngưỡng phân loại, kiểm thử và báo cáo đánh giá |
 
 Chi tiết trách nhiệm và tiêu chí nghiệm thu:
 
@@ -82,7 +79,7 @@ Chi tiết trách nhiệm và tiêu chí nghiệm thu:
 |---|---|
 | Giao diện | HTML, CSS, JavaScript |
 | Ứng dụng backend | PHP |
-| Dịch vụ phân loại | Python và mô hình AI |
+| Dịch vụ phân loại | Python và SWEN AI |
 | CSDL | SQLite hoặc MySQL/MariaDB |
 | Cách giao tiếp | HTTP và JSON |
 | Quản lý mã nguồn | Git |

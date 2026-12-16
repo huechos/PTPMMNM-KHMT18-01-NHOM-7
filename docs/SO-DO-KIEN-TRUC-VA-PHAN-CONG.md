@@ -76,17 +76,15 @@ flowchart LR
         direction LR
         U["NGƯỜI DÙNG<br/>Gửi bình luận"]
         PHP["ỨNG DỤNG PHP<br/>Quản lý bài<br/>đăng<br/>Kiểm duyệt<br/>bình luận"]
-        AI["PYTHON / AI<br/>Phân loại spam<br/>Trả nhãn"]
+        AI["PYTHON / SWEN AI<br/>Phân loại spam<br/>Trả nhãn"]
         U -->|"Web"| PHP
         PHP <-->|"JSON"| AI
     end
 
-    subgraph ROW2["DỮ LIỆU VÀ TÍCH HỢP"]
+    subgraph ROW2["CSDL VÀ TÍCH HỢP"]
         direction LR
-        DATASET["DỮ LIỆU HL<br/>Bình luận tiếng Việt<br/>Có nhãn và<br/>liên kết"]
         DB["CSDL/KHO TỆP<br/>Bài đăng,<br/>bình luận<br/>Nhãn,<br/>quyết định,<br/>lịch sử"]
         API["API DÙNG LẠI<br/>Cho trang khác<br/>Gửi và nhận<br/>trạng thái"]
-        DATASET -->|"Nạp"| DB
     end
 
     PHP <-->|"SQL"| DB
@@ -101,7 +99,7 @@ flowchart LR
     class U blue
     class PHP,API orange
     class AI purple
-    class DB,DATASET green
+    class DB green
 ```
 
 ### Luồng dữ liệu và kiểm duyệt
@@ -154,8 +152,8 @@ sequenceDiagram
 |---|---|---|---|
 | **Mạc Đức Thắng** · xanh dương | Luồng người dùng / giao diện web | Danh sách và trang bài đăng; form bình luận từ chối rỗng; hiển thị chờ/đã đăng; hàng chờ lọc theo bài, thời gian, trạng thái; xem nội dung gốc; nút “Cho đăng”, “Ẩn bình luận”; thông báo trạng thái mới và giữ bộ lọc; responsive, nhãn truy cập và bàn phím | Giao diện viewer/moderator, kiểm tra UI desktop/mobile và bàn phím, xử lý loading/lỗi/rỗng, an toàn hiển thị văn bản |
 | **Nguyễn Việt Hoàng** · cam | Ứng dụng PHP và API dùng lại | Quản lý bài mẫu; xác thực bình luận và `post_id`; gọi Python qua JSON; lưu kết quả; thao tác duyệt/ẩn/khôi phục có lý do; phân quyền; lịch sử trước/sau, người xử lý và thời điểm; API cho trang mẫu khác; timeout, retry idempotent và phản hồi lỗi | Route/service PHP, API contract, kiểm tra quyền và dữ liệu, xử lý lỗi Python, idempotency, tài liệu API |
-| **Nguyễn Trung Kiên** · xanh lá | CSDL/kho tệp và nhập dữ liệu | Mô hình hóa bài đăng, bình luận, nhãn, kết quả phân loại, trạng thái/quyết định, lịch sử và mã yêu cầu; nhập tập bình luận tiếng Việt được phép chia sẻ, gồm nội dung hợp lệ có liên kết; truy vấn số chờ/đã duyệt/ẩn và thống kê | ERD/schema SQL hoặc cấu trúc kho tệp đã thống nhất, migration/seed, tập dữ liệu có nhãn và nguồn, truy vấn thống kê, kiểm tra không trùng |
-| **Cao Minh Hưng** · tím | Dịch vụ Python và tích hợp AI | Cấu hình/triển khai mô hình AI hoặc API AI; chuẩn hóa dữ liệu đầu vào; endpoint phân loại spam qua JSON; kiểm thử nội dung hợp lệ có liên kết và quảng cáo lặp; tạo tập đánh giá riêng; đo spam bỏ lọt và nội dung hợp lệ bị giữ nhầm; mô tả lỗi để PHP chuyển sang hàng chờ | Dịch vụ Python/AI, contract JSON, tập kiểm thử có nhãn, báo cáo số đo lỗi phân loại, hướng dẫn chạy và ghi rõ mô hình/nguồn dữ liệu sử dụng |
+| **Nguyễn Trung Kiên** · xanh lá | CSDL/kho tệp và dữ liệu | Mô hình hóa bài đăng, bình luận, nhãn, kết quả phân loại, trạng thái/quyết định, lịch sử và mã yêu cầu; truy vấn số chờ/đã duyệt/ẩn và thống kê | ERD/schema SQL hoặc cấu trúc kho tệp đã thống nhất, migration/seed, truy vấn thống kê, kiểm tra không trùng |
+| **Cao Minh Hưng** · tím | Dịch vụ Python và tích hợp SWEN AI | Tích hợp SWEN AI để phân loại bình luận; chuẩn hóa dữ liệu đầu vào; endpoint phân loại qua JSON; kiểm thử nội dung hợp lệ có liên kết và quảng cáo lặp; đo spam bỏ lọt và nội dung hợp lệ bị giữ nhầm; mô tả lỗi để PHP chuyển sang hàng chờ | Dịch vụ Python/SWEN AI, contract JSON, tập kiểm thử, báo cáo số đo lỗi phân loại và hướng dẫn chạy |
 
 ## 4. Ranh giới trách nhiệm
 
@@ -182,12 +180,11 @@ sequenceDiagram
 - Dùng truy vấn tham số hóa nếu chọn SQL; ràng buộc duy nhất cho mã yêu cầu.
 - Bảo đảm dữ liệu thống kê có nhãn chuẩn để tính spam bỏ lọt và hợp lệ bị giữ nhầm.
 
-### Cao Minh Hưng - Python/AI/Phân loại
+### Cao Minh Hưng - Python/SWEN AI/Phân loại
 
-- Dịch vụ AI/Python chỉ phân loại; không tự ghi hoặc đổi quyết định duyệt trong CSDL.
-- Lựa chọn mô hình AI theo thống nhất nhóm, có thể dùng mô hình mã nguồn mở
-  hoặc dịch vụ AI có tài liệu và điều kiện sử dụng rõ ràng.
-- Không gửi dữ liệu nhạy cảm hoặc bí mật cho dịch vụ AI bên ngoài; giới hạn
+- Dịch vụ SWEN AI/Python chỉ phân loại; không tự ghi hoặc đổi quyết định duyệt trong CSDL.
+- Tích hợp SWEN AI theo tài liệu và điều kiện sử dụng của dịch vụ.
+- Không gửi dữ liệu nhạy cảm hoặc bí mật cho dịch vụ SWEN AI; giới hạn
   payload gồm nội dung bình luận cần phân loại và mã yêu cầu không chứa thông tin riêng.
 - Chuẩn hóa kết quả thành nhãn, điểm tin cậy và lý do ngắn khi mô hình hỗ trợ.
 - Dùng nội dung tiếng Việt được phép chia sẻ; đánh giá riêng các liên kết hợp lệ.
@@ -203,7 +200,7 @@ sequenceDiagram
 2. **Phân loại:** PHP gọi Python bằng JSON, lưu kết quả; chỉ nội dung hợp lệ theo
    quy tắc đã công bố được đăng; mục nghi spam vào hàng chờ. Khi Python lỗi hoặc
    quá hạn, bình luận vẫn được lưu và chờ kiểm duyệt.
-   **Cao Minh Hưng** chịu trách nhiệm mô hình AI, dịch vụ Python, contract JSON,
+   **Cao Minh Hưng** chịu trách nhiệm SWEN AI, dịch vụ Python, contract JSON,
    cấu hình ngưỡng và báo cáo chất lượng phân loại.
 3. **Hàng chờ:** lọc theo bài, thời gian, trạng thái; xem nội dung gốc; “Cho đăng”
    hoặc “Ẩn bình luận” cần lý do; bài đăng phản ánh trạng thái mới sau khi lưu.
