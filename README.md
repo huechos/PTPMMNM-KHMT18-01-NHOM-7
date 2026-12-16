@@ -10,7 +10,7 @@ flowchart LR
     U["NGƯỜI DÙNG<br/>Bình luận mới"]
     UI["GIAO DIỆN WEB<br/>Người xem và người duyệt"]
     PHP["ỨNG DỤNG PHP<br/>Quản lý bài đăng<br/>Xếp hàng chờ và kiểm duyệt"]
-    PY["DỊCH VỤ PYTHON<br/>Phân loại spam"]
+    PY["DỊCH VỤ PYTHON / AI<br/>Phân loại bình luận và spam"]
     DB[("CƠ SỞ DỮ LIỆU MỞ<br/>Bài đăng, bình luận<br/>Nhãn, quyết định, lịch sử")]
     API["API DÙNG LẠI<br/>Cho trang web khác<br/>gửi và kiểm tra bình luận"]
     DATA["DỮ LIỆU HUẤN LUYỆN<br/>Bình luận tiếng Việt có nhãn"]
@@ -31,7 +31,7 @@ flowchart LR
 |---|---|
 | Giao diện web | Cho người xem gửi bình luận; cho người duyệt xem hàng chờ, lọc, duyệt, ẩn hoặc khôi phục |
 | Ứng dụng PHP | Đầu mối của hệ thống, kiểm tra dữ liệu, gọi Python, lưu kết quả, thực hiện quyết định kiểm duyệt |
-| Dịch vụ Python | Nhận nội dung bằng JSON, phân loại spam và trả nhãn cho PHP |
+| Dịch vụ Python/AI | Nhận nội dung bằng JSON, sử dụng mô hình AI để phân loại spam và trả nhãn cho PHP |
 | CSDL | Lưu bền bài đăng, bình luận, nhãn phân loại, quyết định, lịch sử và mã yêu cầu |
 | Dữ liệu huấn luyện | Bình luận tiếng Việt có nhãn, gồm cả bình luận hợp lệ có liên kết |
 | API dùng lại | Cho ứng dụng hoặc trang khác gửi bình luận và nhận trạng thái xử lý |
@@ -40,8 +40,8 @@ flowchart LR
 
 1. Quản trị viên tạo bài đăng; người dùng mở bài đăng và gửi bình luận không rỗng.
 2. PHP xác thực `post_id`, nội dung và mã yêu cầu, sau đó lưu bình luận vào CSDL.
-3. PHP gửi nội dung đến dịch vụ Python qua hợp đồng JSON có giới hạn thời gian chờ.
-4. Python trả nhãn phân loại; PHP lưu nhãn và kết quả riêng khỏi quyết định của người duyệt.
+3. PHP gửi nội dung đến dịch vụ Python/AI qua hợp đồng JSON có giới hạn thời gian chờ.
+4. Mô hình AI/Python trả nhãn phân loại; PHP lưu nhãn và kết quả riêng khỏi quyết định của người duyệt.
 5. Bình luận đạt ngưỡng nghi spam vào hàng chờ; bình luận hợp lệ được ghi nhận đã đăng.
 6. Người duyệt xem nội dung gốc, chọn **Cho đăng** hoặc **Ẩn bình luận**, đồng thời nhập lý do.
 7. PHP ghi trạng thái trước/sau, người xử lý, thời điểm và lý do; người có quyền có thể khôi phục quyết định.
@@ -54,7 +54,7 @@ flowchart LR
 | Mạc Đức Thắng | Giao diện người dùng, trang bài đăng, form bình luận, hàng chờ kiểm duyệt và trải nghiệm desktop/mobile |
 | Nguyễn Việt Hoàng | Ứng dụng PHP, nghiệp vụ API, xác thực dữ liệu, phân quyền, retry/idempotency và lịch sử quyết định |
 | Nguyễn Trung Kiên | CSDL mở/kho dữ liệu, schema, nhập dữ liệu có nhãn, truy vấn thống kê và kiểm tra toàn vẹn dữ liệu |
-| Cao Minh Hưng | Dịch vụ Python, API phân loại JSON, tập kiểm thử, false positive/false negative và báo cáo đánh giá |
+| Cao Minh Hưng | Dịch vụ Python và AI, API phân loại JSON, mô hình/ngưỡng phân loại, tập kiểm thử, false positive/false negative và báo cáo đánh giá |
 
 Chi tiết trách nhiệm và tiêu chí nghiệm thu:
 
@@ -67,7 +67,7 @@ Chi tiết trách nhiệm và tiêu chí nghiệm thu:
 |---|---|
 | Giao diện | HTML, CSS, JavaScript |
 | Ứng dụng backend | PHP |
-| Dịch vụ phân loại | Python |
+| Dịch vụ phân loại | Python và mô hình AI |
 | CSDL | SQLite hoặc MySQL/MariaDB |
 | Cách giao tiếp | HTTP và JSON |
 | Quản lý mã nguồn | Git |

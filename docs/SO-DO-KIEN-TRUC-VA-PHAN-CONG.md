@@ -67,13 +67,13 @@ Giới hạn của demo:
 | Xanh dương | **Mạc Đức Thắng** | Luồng người dùng và giao diện web |
 | Cam | **Nguyễn Việt Hoàng** | Ứng dụng PHP, nghiệp vụ kiểm duyệt và API |
 | Xanh lá | **Nguyễn Trung Kiên** | CSDL/kho tệp, dữ liệu và thống kê |
-| Tím | **Cao Minh Hưng** | Dịch vụ Python, phân loại spam và đánh giá |
+| Tím | **Cao Minh Hưng** | Dịch vụ Python, tích hợp AI, phân loại spam và đánh giá |
 
 ```mermaid
 flowchart TB
     User["NGƯỜI DÙNG<br/>Bình luận mới"]
     PHP["ỨNG DỤNG PHP<br/>Xếp hàng chờ, kiểm duyệt"]
-    Python["DỊCH VỤ PYTHON<br/>Phân loại spam"]
+    Python["DỊCH VỤ PYTHON / AI<br/>Phân loại bình luận và spam"]
     Dataset["NHẬP DỮ LIỆU<br/>Bình luận có nhãn"]
     Store["CSDL / KHO TỆP<br/>Bình luận, nhãn, quyết định"]
     API["ĐẦU RA DÙNG LẠI<br/>API kiểm bình luận"]
@@ -148,7 +148,7 @@ sequenceDiagram
 | **Mạc Đức Thắng** · xanh dương | Luồng người dùng / giao diện web | Danh sách và trang bài đăng; form bình luận từ chối rỗng; hiển thị chờ/đã đăng; hàng chờ lọc theo bài, thời gian, trạng thái; xem nội dung gốc; nút “Cho đăng”, “Ẩn bình luận”; thông báo trạng thái mới và giữ bộ lọc; responsive, nhãn truy cập và bàn phím | Giao diện viewer/moderator, kiểm tra UI desktop/mobile và bàn phím, xử lý loading/lỗi/rỗng, an toàn hiển thị văn bản |
 | **Nguyễn Việt Hoàng** · cam | Ứng dụng PHP và API dùng lại | Quản lý bài mẫu; xác thực bình luận và `post_id`; gọi Python qua JSON; lưu kết quả; thao tác duyệt/ẩn/khôi phục có lý do; phân quyền; lịch sử trước/sau, người xử lý và thời điểm; API cho trang mẫu khác; timeout, retry idempotent và phản hồi lỗi | Route/service PHP, API contract, kiểm tra quyền và dữ liệu, xử lý lỗi Python, idempotency, tài liệu API |
 | **Nguyễn Trung Kiên** · xanh lá | CSDL/kho tệp và nhập dữ liệu | Mô hình hóa bài đăng, bình luận, nhãn, kết quả phân loại, trạng thái/quyết định, lịch sử và mã yêu cầu; nhập tập bình luận tiếng Việt được phép chia sẻ, gồm nội dung hợp lệ có liên kết; truy vấn số chờ/đã duyệt/ẩn và thống kê | ERD/schema SQL hoặc cấu trúc kho tệp đã thống nhất, migration/seed, tập dữ liệu có nhãn và nguồn, truy vấn thống kê, kiểm tra không trùng |
-| **Cao Minh Hưng** · tím | Dịch vụ Python | Endpoint phân loại spam qua JSON; nhãn và định dạng phản hồi thống nhất; kiểm thử nội dung hợp lệ có liên kết và quảng cáo lặp; tạo tập đánh giá riêng; đo spam bỏ lọt và nội dung hợp lệ bị giữ nhầm; mô tả lỗi để PHP chuyển sang hàng chờ | Dịch vụ Python, contract JSON, tập kiểm thử có nhãn, báo cáo số đo lỗi phân loại và hướng dẫn chạy |
+| **Cao Minh Hưng** · tím | Dịch vụ Python và tích hợp AI | Cấu hình/triển khai mô hình AI hoặc API AI; chuẩn hóa dữ liệu đầu vào; endpoint phân loại spam qua JSON; kiểm thử nội dung hợp lệ có liên kết và quảng cáo lặp; tạo tập đánh giá riêng; đo spam bỏ lọt và nội dung hợp lệ bị giữ nhầm; mô tả lỗi để PHP chuyển sang hàng chờ | Dịch vụ Python/AI, contract JSON, tập kiểm thử có nhãn, báo cáo số đo lỗi phân loại, hướng dẫn chạy và ghi rõ mô hình/nguồn dữ liệu sử dụng |
 
 ## 4. Ranh giới trách nhiệm
 
@@ -175,9 +175,14 @@ sequenceDiagram
 - Dùng truy vấn tham số hóa nếu chọn SQL; ràng buộc duy nhất cho mã yêu cầu.
 - Bảo đảm dữ liệu thống kê có nhãn chuẩn để tính spam bỏ lọt và hợp lệ bị giữ nhầm.
 
-### Cao Minh Hưng - Python/Phân loại
+### Cao Minh Hưng - Python/AI/Phân loại
 
-- Dịch vụ chỉ phân loại; không tự ghi hoặc đổi quyết định duyệt trong CSDL.
+- Dịch vụ AI/Python chỉ phân loại; không tự ghi hoặc đổi quyết định duyệt trong CSDL.
+- Lựa chọn mô hình AI theo thống nhất nhóm, có thể dùng mô hình mã nguồn mở
+  hoặc dịch vụ AI có tài liệu và điều kiện sử dụng rõ ràng.
+- Không gửi dữ liệu nhạy cảm hoặc bí mật cho dịch vụ AI bên ngoài; giới hạn
+  payload gồm nội dung bình luận cần phân loại và mã yêu cầu không chứa thông tin riêng.
+- Chuẩn hóa kết quả thành nhãn, điểm tin cậy và lý do ngắn khi mô hình hỗ trợ.
 - Dùng nội dung tiếng Việt được phép chia sẻ; đánh giá riêng các liên kết hợp lệ.
 - Hợp đồng lỗi/time-out phải được PHP xử lý thành trạng thái chờ kiểm duyệt.
 - Báo cáo rõ cách tính spam bỏ lọt (false negative) và nội dung hợp lệ bị giữ nhầm
@@ -191,6 +196,8 @@ sequenceDiagram
 2. **Phân loại:** PHP gọi Python bằng JSON, lưu kết quả; chỉ nội dung hợp lệ theo
    quy tắc đã công bố được đăng; mục nghi spam vào hàng chờ. Khi Python lỗi hoặc
    quá hạn, bình luận vẫn được lưu và chờ kiểm duyệt.
+   **Cao Minh Hưng** chịu trách nhiệm mô hình AI, dịch vụ Python, contract JSON,
+   cấu hình ngưỡng và báo cáo chất lượng phân loại.
 3. **Hàng chờ:** lọc theo bài, thời gian, trạng thái; xem nội dung gốc; “Cho đăng”
    hoặc “Ẩn bình luận” cần lý do; bài đăng phản ánh trạng thái mới sau khi lưu.
 4. **Sửa và lịch sử:** người có quyền tìm bình luận đã xử lý, khôi phục nếu giữ
