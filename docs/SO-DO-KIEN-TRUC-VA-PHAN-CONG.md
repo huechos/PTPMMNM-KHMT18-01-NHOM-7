@@ -83,7 +83,7 @@ flowchart LR
 
     subgraph ROW2["DỮ LIỆU VÀ TÍCH HỢP"]
         direction LR
-        DATASET["DỮ LIỆU HL Bình luận tiếng Việt<br/>Có nhãn và<br/>liên kết"]
+        DATASET["DỮ LIỆU HL<br/>Bình luận tiếng Việt<br/>Có nhãn và<br/>liên kết"]
         DB["CSDL/KHO TỆP<br/>Bài đăng,<br/>bình luận<br/>Nhãn,<br/>quyết định,<br/>lịch sử"]
         API["API DÙNG LẠI<br/>Cho trang khác<br/>Gửi và nhận<br/>trạng thái"]
         DATASET -->|"Nạp"| DB
