@@ -5,23 +5,9 @@
 
 ## Kiến trúc mục tiêu
 
-```mermaid
-%%{init: {"themeVariables": {"fontSize": "20px"}, "flowchart": {"htmlLabels": true, "nodeSpacing": 55, "rankSpacing": 52, "curve": "linear"}}}%%
-flowchart TB
-    U["NGƯỜI DÙNG<br/>Gửi bình luận mới"]
-    PHP["ỨNG DỤNG PHP<br/>Quản lý và kiểm duyệt"]
-    AI["PYTHON / AI<br/>Lọc và phân loại"]
-    DB["CSDL / KHO TỆP<br/>Lưu bài và lịch sử"]
-    DATA["DỮ LIỆU HUẤN LUYỆN<br/>Bình luận có nhãn"]
-    API["API DÙNG LẠI<br/>Trả trạng thái"]
-
-    U -->|"Web"| PHP
-    PHP <-->|"JSON"| AI
-    PHP <-->|"SQL"| DB
-    DATA -->|"Nạp"| DB
-    DB --> API
-    PHP -->|"Cung cấp"| API
-```
+<p align="center">
+  <img src="docs/assets/so-do-kien-truc.svg" alt="Sơ đồ kiến trúc hệ thống" width="100%">
+</p>
 
 ## Thành phần hệ thống
 

@@ -69,33 +69,9 @@ Giới hạn của demo:
 | Xanh lá | **Nguyễn Trung Kiên** | CSDL/kho tệp, dữ liệu và thống kê |
 | Tím | **Cao Minh Hưng** | Dịch vụ Python, tích hợp AI, phân loại spam và đánh giá |
 
-```mermaid
-%%{init: {"themeVariables": {"fontSize": "20px"}, "flowchart": {"htmlLabels": true, "nodeSpacing": 55, "rankSpacing": 52, "curve": "linear"}}}%%
-flowchart TB
-    User["NGƯỜI DÙNG<br/>Gửi bình luận mới"]
-    PHP["ỨNG DỤNG PHP<br/>Quản lý và kiểm duyệt"]
-    AI["PYTHON / AI<br/>Lọc và phân loại"]
-    Store["CSDL / KHO TỆP<br/>Lưu bài và lịch sử"]
-    Dataset["DỮ LIỆU HUẤN LUYỆN<br/>Bình luận có nhãn"]
-    API["API DÙNG LẠI<br/>Trả trạng thái"]
-
-    User -->|"Web"| PHP
-    PHP <-->|"JSON"| AI
-    PHP <-->|"SQL"| Store
-    Dataset -->|"Nạp"| Store
-    Store --> API
-    PHP -->|"Cung cấp"| API
-
-    classDef blue fill:#DCEEFF,stroke:#2563EB,color:#1E3A5F
-    classDef orange fill:#FFEAD5,stroke:#EA580C,color:#7C2D12
-    classDef green fill:#DCFCE7,stroke:#16A34A,color:#14532D
-    classDef purple fill:#F3E8FF,stroke:#9333EA,color:#581C87
-
-    class User blue
-    class PHP,API orange
-    class Store,Dataset green
-    class AI purple
-```
+<p align="center">
+  <img src="assets/so-do-kien-truc.svg" alt="Sơ đồ kiến trúc hệ thống" width="100%">
+</p>
 
 ### Luồng dữ liệu và kiểm duyệt
 
