@@ -71,35 +71,30 @@ Giới hạn của demo:
 
 ```mermaid
 flowchart TB
-    subgraph top[" "]
-        direction LR
-        User["NGƯỜI DÙNG / GIAO DIỆN WEB<br/>Gửi bình luận mới"]
-        PHP["ỨNG DỤNG PHP<br/>Quản lý bài đăng, nhận bình luận,<br/>xếp hàng chờ và kiểm duyệt"]
-        Python["DỊCH VỤ PYTHON<br/>Phân loại spam"]
-        User <-->|"Web: gửi bình luận / trạng thái"| PHP
-        PHP <-->|"JSON: nội dung + mã yêu cầu / nhãn"| Python
-    end
-    subgraph bottom[" "]
-        direction LR
-        Dataset["NHẬP DỮ LIỆU<br/>Bình luận tiếng Việt có nhãn,<br/>gồm nội dung hợp lệ có liên kết"]
-        Store[("CSDL / KHO TỆP<br/>Bài đăng, bình luận, nhãn,<br/>kết quả, quyết định, lịch sử")]
-        API["ĐẦU RA DÙNG LẠI<br/>API kiểm bình luận<br/>Trả trạng thái cho trang khác"]
-        Dataset --> Store
-        Store ~~~ API
-    end
+    User["NGƯỜI DÙNG<br/>Bình luận mới"]
+    PHP["ỨNG DỤNG PHP<br/>Xếp hàng chờ, kiểm duyệt"]
+    Python["DỊCH VỤ PYTHON<br/>Phân loại spam"]
+    Dataset["NHẬP DỮ LIỆU<br/>Bình luận có nhãn"]
+    Store["CSDL / KHO TỆP<br/>Bình luận, nhãn, quyết định"]
+    API["ĐẦU RA DÙNG LẠI<br/>API kiểm bình luận"]
+
+    User -->|"Web"| PHP
+    PHP -->|"JSON"| Python
+    Python -->|"Nhãn"| PHP
     PHP <-->|"SQL"| Store
+    Dataset --> Store
+    Store --> API
     PHP -->|"Cung cấp qua web"| API
-    PHP -.->|"Python lỗi/quá hạn: lưu chờ duyệt;<br/>cho thử lại hoặc xử lý thủ công"| Store
 
-    classDef thang fill:#DBEAFE,stroke:#2563EB,color:#1E3A5F,stroke-width:2px
-    classDef hoang fill:#FFEDD5,stroke:#EA580C,color:#7C2D12,stroke-width:2px
-    classDef kien fill:#DCFCE7,stroke:#16A34A,color:#14532D,stroke-width:2px
-    classDef hung fill:#F3E8FF,stroke:#9333EA,color:#581C87,stroke-width:2px
+    classDef blue fill:#DCEEFF,stroke:#2563EB,color:#1E3A5F,stroke-width:2px
+    classDef orange fill:#FFEAD5,stroke:#EA580C,color:#7C2D12,stroke-width:2px
+    classDef green fill:#DCFCE7,stroke:#16A34A,color:#14532D,stroke-width:2px
+    classDef purple fill:#F3E8FF,stroke:#9333EA,color:#581C87,stroke-width:2px
 
-    class User thang
-    class PHP,API hoang
-    class Store,Dataset kien
-    class Python hung
+    class User blue
+    class PHP,API orange
+    class Dataset,Store green
+    class Python purple
 ```
 
 ### Luồng dữ liệu và kiểm duyệt
