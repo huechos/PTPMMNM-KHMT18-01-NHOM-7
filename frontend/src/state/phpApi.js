@@ -152,6 +152,13 @@ function createIdempotencyKey() {
   return `viewer-${globalThis.crypto.randomUUID()}`
 }
 
+export async function endPhpLive(postId, ownerId) {
+  const query = new URLSearchParams({ owner_id: String(ownerId || '') })
+  const result = await requestJson(`/posts/${encodeURIComponent(postId)}?${query}`, { method: 'DELETE' })
+  if (!result?.data?.ended) throw new Error('PHP API không xác nhận đã kết thúc livestream.')
+  return result.data
+}
+
 export async function submitPhpComment(postId, authorName, body) {
   const pendingRequest = getPendingCommentRequest(postId, authorName, body)
   const result = await requestJson(`/posts/${encodeURIComponent(postId)}/comments`, {

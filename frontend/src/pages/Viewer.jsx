@@ -5,7 +5,7 @@ import {
   ArrowDown, ArrowDownWideNarrow, ArrowRight, ChevronDown, CirclePlay, Compass, Eye,
   Gamepad2, Grid2X2, Heart, List, Maximize, MessageCircle, Mic2, MonitorPlay,
   Pause, Pin, Play, Search, Send, Share2, Smile, Sparkles, ThumbsDown,
-  ThumbsUp, Volume2, VolumeX,
+  Square, ThumbsUp, Volume2, VolumeX,
 } from 'lucide-react'
 import { categories } from '../data'
 import { useOpenLive } from '../state/useOpenLive'
@@ -207,8 +207,9 @@ function CommentRow({ comment, own = false }) {
 
 export function LivePage() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const {
-    data, user, addComment, notify, toggleFollow, toggleReaction,
+    data, user, addComment, endLive, notify, toggleFollow, toggleReaction,
     demoApiStatus, demoApiError, retryDemoApi,
   } = useOpenLive()
   const stream = data.streams.find((item) => item.id === id)
@@ -253,6 +254,17 @@ export function LivePage() {
   const engagement = data.engagement[stream.id]
   const reaction = engagement.reactions[user.email] || null
   const pinnedComment = visibleComments.find((comment) => comment.id === engagement.pinnedCommentId)
+  const isStreamOwner = stream.owner === user?.email
+
+  const endCurrentLive = async () => {
+    if (!window.confirm('Kết thúc livestream này? Livestream sẽ không còn xuất hiện trong danh sách.')) return
+    try {
+      await endLive(stream.id)
+      navigate('/lives')
+    } catch (failure) {
+      notify(failure.message, 'error')
+    }
+  }
 
   const submitComment = async (event) => {
     event.preventDefault()
@@ -367,6 +379,7 @@ export function LivePage() {
           <div className="live-channel-row">
             <div className="channel-identity"><span className={`avatar avatar-lg avatar-${stream.color}`}>{stream.avatar}</span><div><strong>{stream.streamer} <span className="verified-mark">✓</span></strong><span>{stream.handle} · {formatViewers(stream.viewers)} người xem</span></div></div>
             <button className={`button ${following ? 'button-following' : 'button-primary'}`} type="button" onClick={toggleChannelFollow}><Heart size={16} fill={following ? 'currentColor' : 'none'} /> {following ? 'Đang theo dõi' : 'Theo dõi'}</button>
+            {isStreamOwner && <button className="button button-danger" type="button" onClick={endCurrentLive}><Square size={16} /> Kết thúc livestream</button>}
             <div className="live-actions" role="group" aria-label="Tương tác với livestream">
               <button className={`live-action-button ${reaction === 'like' ? 'active' : ''}`} type="button" aria-label={`Thích, ${engagement.likes} lượt`} aria-pressed={reaction === 'like'} onClick={() => handleReaction('like')}><ThumbsUp size={16} /><span>{engagement.likes.toLocaleString('vi-VN')}</span></button>
               <button className={`live-action-button ${reaction === 'dislike' ? 'active' : ''}`} type="button" aria-label={`Không thích, ${engagement.dislikes} lượt`} aria-pressed={reaction === 'dislike'} onClick={() => handleReaction('dislike')}><ThumbsDown size={16} /></button>

@@ -34,6 +34,10 @@ final class DemoFileApi
                 Http::stringField($body, 'owner_id', false),
             )]);
         }
+        if (preg_match('#^/api/v1/posts/([1-9][0-9]*)$#', $path, $matches) === 1 && $method === 'DELETE') {
+            $ownerId = is_string($_GET['owner_id'] ?? null) ? (string) $_GET['owner_id'] : '';
+            Http::respond(200, ['data' => $this->endPost((int) $matches[1], $ownerId)]);
+        }
         if (preg_match('#^/api/v1/posts/([1-9][0-9]*)/comments$#', $path, $matches) === 1) {
             $postId = (int) $matches[1];
             if ($method === 'GET') {
@@ -156,6 +160,36 @@ final class DemoFileApi
             ];
             $state['posts'][] = $post;
             return $post;
+        });
+    }
+
+    public function endPost(int $postId, string $ownerId): array
+    {
+        return $this->withState(static function (array &$state) use ($postId, $ownerId): array {
+            $postIndex = null;
+            foreach ($state['posts'] as $index => $post) {
+                if ((int) $post['id'] === $postId) {
+                    $postIndex = $index;
+                    break;
+                }
+            }
+            if ($postIndex === null) {
+                throw new ApiException(404, 'post_not_found', 'Livestream không tồn tại.');
+            }
+            $post = $state['posts'][$postIndex];
+            if ((int) $postId === 1) {
+                throw new ApiException(409, 'cannot_end_seed_live', 'Livestream mẫu không thể kết thúc qua API này.');
+            }
+            $storedOwnerId = (string) ($post['owner_id'] ?? '');
+            if ($storedOwnerId === '' || strcasecmp($storedOwnerId, trim($ownerId)) !== 0) {
+                throw new ApiException(403, 'not_post_owner', 'Chỉ chủ livestream mới có thể kết thúc.');
+            }
+            array_splice($state['posts'], $postIndex, 1);
+            $state['comments'] = array_values(array_filter(
+                $state['comments'],
+                static fn(array $comment): bool => (int) $comment['post_id'] !== $postId,
+            ));
+            return ['id' => $postId, 'ended' => true];
         });
     }
 

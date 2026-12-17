@@ -8,7 +8,7 @@ import {
   connectToDemoApi, mapDemoComment, mapDemoStatus, postDemoAction,
 } from './demoApi'
 import {
-  blockPhpCommentAuthor, connectToPhpApi, createPhpLive, mapPhpCommentToDemo, retryPhpCommentClassification,
+  blockPhpCommentAuthor, connectToPhpApi, createPhpLive, endPhpLive, mapPhpCommentToDemo, retryPhpCommentClassification,
   savePhpClassifierSettings, setPhpCommentStatus, submitPhpComment,
   unblockPhpCommentAuthor,
 } from './phpApi'
@@ -604,6 +604,34 @@ export function AppProvider({ children }) {
     return stream
   }, [data.accounts, notify, updateData, user])
 
+  const endLive = useCallback(async (streamId) => {
+    if (!user) throw new Error('Vui lòng đăng nhập.')
+    const stream = [
+      ...(data.customStreams || []),
+      ...(demoApiState?.lives || []),
+      ...data.streams,
+    ].find((item) => item.id === streamId)
+    if (!stream) throw new Error('Không tìm thấy livestream.')
+    if (stream.owner && stream.owner !== user.email) {
+      throw new Error('Chỉ chủ livestream mới có thể kết thúc.')
+    }
+    if (PHP_API_MODE) {
+      await endPhpLive(streamId, user.email)
+      setDemoApiState((current) => current ? {
+        ...current,
+        lives: (current.lives || []).filter((item) => item.id !== streamId),
+      } : current)
+      notify('Livestream đã kết thúc và không còn xuất hiện trong danh sách.')
+      return
+    }
+    updateData((current) => ({
+      ...current,
+      customStreams: (current.customStreams || []).filter((item) => item.id !== streamId),
+      comments: current.comments.filter((item) => item.streamId !== streamId),
+    }))
+    notify('Livestream đã kết thúc và không còn xuất hiện trong danh sách.')
+  }, [data.customStreams, data.streams, demoApiState, notify, updateData, user])
+
   const saveModerationSettings = useCallback(async (settings) => {
     let nextSettings = settings
     if (PHP_API_MODE) {
@@ -781,9 +809,9 @@ export function AppProvider({ children }) {
     data: viewData, user, toast, pendingAuth, notify, startRegistration, startPasswordReset,
     verifyOtp, login, loginModeratorDemo, logout, addComment, moderateComment, retryCommentClassification,
     toggleFollow, toggleReaction, togglePinComment, saveModerationSettings,
-    blockCommentAuthor, unblockCommentAuthor, createLive, updateProfile, markNotificationsRead,
+    blockCommentAuthor, unblockCommentAuthor, createLive, endLive, updateProfile, markNotificationsRead,
     demoApiStatus, demoApiError, retryDemoApi, phpApiMode: PHP_API_MODE,
-  }), [viewData, user, toast, pendingAuth, notify, startRegistration, startPasswordReset, verifyOtp, login, loginModeratorDemo, logout, addComment, moderateComment, retryCommentClassification, toggleFollow, toggleReaction, togglePinComment, saveModerationSettings, blockCommentAuthor, unblockCommentAuthor, createLive, updateProfile, markNotificationsRead, demoApiStatus, demoApiError, retryDemoApi])
+  }), [viewData, user, toast, pendingAuth, notify, startRegistration, startPasswordReset, verifyOtp, login, loginModeratorDemo, logout, addComment, moderateComment, retryCommentClassification, toggleFollow, toggleReaction, togglePinComment, saveModerationSettings, blockCommentAuthor, unblockCommentAuthor, createLive, endLive, updateProfile, markNotificationsRead, demoApiStatus, demoApiError, retryDemoApi])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }

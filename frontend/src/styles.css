@@ -374,6 +374,8 @@ select option { background: #161720; color: white; }
 .create-live-form { width: min(680px, 100%); display: grid; gap: 14px; padding: 18px; border: 1px solid #e4e6ee; border-radius: 12px; background: #fff; }
 .create-live-form textarea { resize: vertical; border: 1px solid #dfe2ec; border-radius: 8px; padding: 10px; font: inherit; }
 .create-live-form .button { justify-self: start; }
+.button-danger { background: #dc2626; border-color: #dc2626; color: #fff; }
+.button-danger:hover { background: #b91c1c; border-color: #b91c1c; }
 .auth-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: #777987; font-size: 9px; }.auth-divider:before,.auth-divider:after { content: ""; flex: 1; height: 1px; background: #ffffff13; }
 .google-button { width: 100%; height: 42px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid #ffffff1b; border-radius: 8px; color: #d8d8e1; background: #12131b; font-size: 10px; font-weight: 620; cursor: pointer; }.google-button:hover { background: #ffffff0a; }
 .google-g { color: #fff; font-size: 14px; font-weight: 800; text-shadow: -1px -1px #4285f4,1px 1px #34a853; }

@@ -81,6 +81,12 @@ try {
     $unblocked = $api->unblockAuthor('blocked-user@example.test');
     assertDemo($unblocked['unblocked'], 'Unblock author should remove the block.');
 
+    $sharedLive = $api->createPost('Shared live', 'Shared live body', 'Test Streamer', 'streamer@example.test');
+    $ended = $api->endPost((int) $sharedLive['id'], 'streamer@example.test');
+    assertDemo($ended['ended'], 'Post owner should be able to end a shared live.');
+    assertDemo(!array_filter($api->listPosts(), static fn(array $post): bool =>
+        (int) $post['id'] === (int) $sharedLive['id']), 'Ended live should disappear from post listing.');
+
     $api->reset();
     assertDemo(count($api->listModerationComments(['post_id' => '1'])) === 5, 'Reset should restore the virtual sample data.');
     fwrite(STDOUT, "PHP file-backed demo checks passed.\n");
