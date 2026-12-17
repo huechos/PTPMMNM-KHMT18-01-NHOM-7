@@ -15,15 +15,17 @@ package manifests before documenting behavior or dependencies.
 
 - Root `README.md`: project overview, open-source tools, setup, and quick start.
 - `demo/README.MD`: server configuration, pages, persistence, and demo limits.
-- `docs/FILTER-DESIGN.md`: intended rules and moderation states.
+- `frontend/README.md`: React/Vite default Node mode and optional PHP API mode.
+- `php/README.md`: PHP/MySQL setup, routes, classifier contract, and checks.
+- `docs/README.md`: index for architecture, team, and moderation documents.
+- `docs/moderation/FILTER-DESIGN.md`: intended rules and moderation states.
 - `.agents/skills/README.md`: available task-specific skills.
 
 ## Checklist
 
 - Keep commands copyable and run them from the stated working directory.
-- Distinguish current implementation from planned design; do not describe
-  planned PHP, Flask, database, or model components as implemented unless source
-  and manifests confirm them.
+- Distinguish current implementation from planned design. PHP/MySQL and the
+  React-to-PHP adapter exist; the Python/SWEN AI service remains separate.
 - List only required dependencies; this demo currently has no npm dependencies
   or test script.
 - Prefer open-source software when recommending contributor tools and identify

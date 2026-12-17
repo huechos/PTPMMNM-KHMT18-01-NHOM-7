@@ -76,7 +76,7 @@ flowchart LR
         direction LR
         U["NGƯỜI DÙNG<br/>Gửi bình luận"]
         PHP["ỨNG DỤNG PHP<br/>Quản lý bài<br/>đăng<br/>Kiểm duyệt<br/>bình luận"]
-        AI["PYTHON / SWEN AI<br/>Phân loại spam<br/>Trả nhãn"]
+        AI["PYTHON / QWEN / SWEN AI<br/>Phân loại bình luận<br/>Trả nhãn"]
         U -->|"Web"| PHP
         PHP <-->|"JSON"| AI
     end
@@ -106,8 +106,9 @@ flowchart LR
 
 1. Quản trị viên tạo bài đăng mẫu; người dùng mở bài và gửi bình luận gắn với
    đúng `post_id`. Ứng dụng từ chối nội dung trống ở phía server.
-2. PHP lưu yêu cầu/bình luận trước khi gọi dịch vụ Python bằng JSON; Python trả
-   nhãn phân loại. Kết quả phân loại được lưu riêng với quyết định hiển thị.
+2. PHP lưu yêu cầu/bình luận trước khi gọi classifier bằng JSON; mặc định dùng
+   contract Python `spam/not_spam`, hoặc moderator chọn Qwen cục bộ để nhận
+   diện `clean/offensive/hate`. Kết quả phân loại được lưu riêng với quyết định.
 3. Nếu Python lỗi hoặc quá thời gian chờ, PHP vẫn giữ bình luận đã lưu ở trạng
    thái chờ kiểm duyệt, báo lỗi rõ ràng và cho thử lại hoặc xử lý thủ công.
    Thử lại dùng cùng mã yêu cầu/idempotency key để không tạo bản ghi trùng.
@@ -125,13 +126,13 @@ sequenceDiagram
     actor Viewer as Người dùng
     participant PHP as Ứng dụng PHP
     participant DB as CSDL / kho tệp
-    participant Py as Dịch vụ Python
+    participant Py as Python classifier / Qwen
     actor Mod as Người duyệt
 
     Viewer->>PHP: Gửi bình luận + post_id + mã yêu cầu
     PHP->>PHP: Từ chối nếu nội dung trống
     PHP->>DB: Lưu bình luận gắn bài (chống trùng mã yêu cầu)
-    PHP->>Py: JSON phân loại spam
+    PHP->>Py: JSON phân loại
     alt Python phản hồi
         Py-->>PHP: Nhãn phân loại
         PHP->>DB: Lưu nhãn và trạng thái chờ/đã đăng
@@ -223,5 +224,6 @@ sequenceDiagram
 - Frontend chỉ gọi PHP API; không truy cập Python hoặc CSDL trực tiếp.
 - PHP gọi Python qua contract JSON có timeout rõ ràng; PHP kiểm tra và lưu kết quả.
 - Thay đổi schema, API hoặc nhãn phải được cả nhóm review; mỗi miền có test tích hợp.
-- Demo hiện tại trong `demo/` vẫn là Node.js/JSON/SSE; PHP, Python và CSDL nêu
-  trong phần này là kiến trúc mục tiêu, chưa phải chức năng đã triển khai.
+- Demo hiện tại trong `demo/` vẫn là Node.js/JSON/SSE. Backend PHP và schema
+  MySQL mục tiêu đã được triển khai riêng trong `php/`; dịch vụ Python/SWEN AI
+  vẫn là module cần tích hợp theo contract JSON trong `php/README.md`.

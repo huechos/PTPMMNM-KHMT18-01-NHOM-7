@@ -15,8 +15,8 @@ implemented until corresponding source and tests exist.
 
 ## Before changing code
 
-- Read `docs/SO-DO-KIEN-TRUC-VA-PHAN-CONG.md` and
-  `docs/PHAN-CONG-CONG-VIEC.md` for target behavior and responsibilities.
+- Read `docs/architecture/SO-DO-KIEN-TRUC-VA-PHAN-CONG.md` and
+  `docs/team/PHAN-CONG-CONG-VIEC.md` for behavior and responsibilities.
 - Inspect the current repository and determine whether PHP application files,
   Python service files, storage schema, and dependency manifests exist yet.
 - Keep PHP as the system of record for final comment status and moderation
@@ -35,6 +35,11 @@ implemented until corresponding source and tests exist.
   allow retry or manual review. Reuse an idempotency key so retry cannot create
   a duplicate comment.
 - Keep classifier labels separate from publish/hidden moderation decisions.
+- The optional Qwen provider returns `safe`, `impolite`, or `insult`; persist
+  mapped `clean`, `offensive`, or `hate` labels without fabricating a score.
+  Keep offensive/hate results pending for a moderator rather than auto-hiding.
+- Keep Qwen calls server-side. The moderator chooses the provider and sensitivity
+  through the protected PHP settings API; never trust a browser-supplied label.
 - Record each moderation change with before/after state, moderator, timestamp,
   and reason. Only authorized reviewers may change decisions or inspect history.
 - Publish the new state to the UI only after the persistence operation succeeds.

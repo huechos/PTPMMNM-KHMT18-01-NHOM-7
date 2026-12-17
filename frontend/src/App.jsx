@@ -1,11 +1,12 @@
+// Thành phần điều hướng cấp ứng dụng: bố cục, sidebar, header và các route chính.
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell, ChevronDown, CircleUserRound, Compass, Gamepad2, Headphones,
-  LogOut, Menu, Radio, Search, ShieldCheck, Sparkles, X,
+  LogOut, Menu, PlusCircle, Radio, Search, ShieldCheck, Sparkles, X,
 } from 'lucide-react'
 import { useOpenLive } from './state/useOpenLive'
-import { HomePage, LivePage, StreamsPage } from './pages/Viewer'
+import { CreateLivePage, HomePage, LivePage, StreamsPage } from './pages/Viewer'
 import { ModerationPage } from './pages/Moderation'
 import { ForgotPasswordPage, LoginPage, OtpPage, ProfilePage, RegisterPage, ResetPasswordPage } from './pages/Auth'
 
@@ -62,7 +63,8 @@ function Header({ onMenu, mobileOpen }) {
           <button className="icon-button notification-button" type="button" aria-label={`Thông báo${unreadCount ? `, ${unreadCount} chưa đọc` : ''}`} aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen((open) => !open); markNotificationsRead() }}><Bell size={19} />{unreadCount > 0 && <i />}</button>
           {notificationsOpen && <div className="notification-popover"><strong>Thông báo</strong>{notifications.length ? notifications.slice(0, 5).map((item) => <Link key={item.id} to={`/live/${item.streamId}`} onClick={() => setNotificationsOpen(false)}><span className={`notification-bullet ${item.read ? '' : 'unread'}`} /><span>{item.message}<small>{new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(item.createdAt)}</small></span></Link>) : <p>Bạn chưa có thông báo mới.</p>}</div>}
         </div>
-        {user.role === 'moderator' && <Link className="moderator-shortcut" to="/moderator"><ShieldCheck size={16} /> Kiểm duyệt</Link>}
+        <Link className="moderator-shortcut" to="/create-live"><PlusCircle size={16} /> Tạo live</Link>
+        {(user.role === 'moderator' || data.customStreams?.some((stream) => stream.owner === user.email)) && <Link className="moderator-shortcut" to="/moderator"><ShieldCheck size={16} /> Kiểm duyệt kênh</Link>}
         <div className="account-menu">
           <button className="account-trigger" type="button" aria-expanded={accountOpen} onClick={() => setAccountOpen((open) => !open)}>
             <span className="avatar avatar-user">{user.avatar ? <img src={user.avatar} alt="" /> : user.name?.slice(0, 1).toUpperCase() || 'U'}</span>
@@ -111,6 +113,11 @@ function Sidebar({ mobileOpen, close }) {
           <p className="sidebar-label">Quản trị</p>
           <NavLink to="/moderator" className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`} onClick={close}><ShieldCheck size={18} /><span>Kiểm duyệt bình luận</span></NavLink>
         </div>}
+        <div className="sidebar-section">
+          <p className="sidebar-label">Kênh của bạn</p>
+          <NavLink to="/create-live" className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`} onClick={close}><PlusCircle size={18} /><span>Tạo livestream</span></NavLink>
+          <NavLink to="/moderator" className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`} onClick={close}><ShieldCheck size={18} /><span>Kiểm duyệt kênh</span></NavLink>
+        </div>
         <div className="sidebar-bottom">
           <div className="sidebar-promo"><Sparkles size={16} /><strong>Không gian của bạn</strong><span>Khám phá những nội dung mới mỗi ngày.</span></div>
           <small>© 2026 LiveTube · Điều khoản · Quyền riêng tư</small>
@@ -160,7 +167,8 @@ export default function App() {
       <Route path="/live/:id" element={<ViewerRoute><LivePage /></ViewerRoute>} />
       <Route path="/following" element={<ViewerRoute><StreamsPage followingOnly /></ViewerRoute>} />
       <Route path="/profile" element={<ViewerRoute><ProfilePage /></ViewerRoute>} />
-      <Route path="/moderator" element={<ProtectedRoute moderator><AppLayout><ModerationPage /></AppLayout></ProtectedRoute>} />
+      <Route path="/create-live" element={<ViewerRoute><CreateLivePage /></ViewerRoute>} />
+      <Route path="/moderator" element={<ProtectedRoute><AppLayout><ModerationPage /></AppLayout></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   </>

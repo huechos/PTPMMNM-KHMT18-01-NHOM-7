@@ -371,6 +371,9 @@ select option { background: #161720; color: white; }
 .check-label { display: inline-flex; align-items: flex-start; gap: 7px; color: #9293a0; font-size: 9px; line-height: 1.5; cursor: pointer; }
 .check-label input { width: 14px; height: 14px; margin: 0; accent-color: #8d6cf0; }
 .form-error { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: #ff8a9c; font-size: 9px; line-height: 1.5; }.form-error svg { flex: 0 0 auto; margin-top: 1px; }
+.create-live-form { width: min(680px, 100%); display: grid; gap: 14px; padding: 18px; border: 1px solid #e4e6ee; border-radius: 12px; background: #fff; }
+.create-live-form textarea { resize: vertical; border: 1px solid #dfe2ec; border-radius: 8px; padding: 10px; font: inherit; }
+.create-live-form .button { justify-self: start; }
 .auth-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: #777987; font-size: 9px; }.auth-divider:before,.auth-divider:after { content: ""; flex: 1; height: 1px; background: #ffffff13; }
 .google-button { width: 100%; height: 42px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid #ffffff1b; border-radius: 8px; color: #d8d8e1; background: #12131b; font-size: 10px; font-weight: 620; cursor: pointer; }.google-button:hover { background: #ffffff0a; }
 .google-g { color: #fff; font-size: 14px; font-weight: 800; text-shadow: -1px -1px #4285f4,1px 1px #34a853; }
@@ -651,6 +654,8 @@ select option { background: #fff; color: #24263a; }
 .filter-settings-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 13px; border: 1px solid #e4e6ee; border-radius: 9px; background: #fafbfe; }
 .filter-settings-group h3,.blocked-users h3 { display: flex; align-items: center; gap: 7px; margin: 0; color: #34384c; font-size: 11px; }
 .filter-settings-group h3 svg,.blocked-users h3 svg { color: #6845c7; }
+.filter-settings-group p { margin: 0; color: #687086; font-size: 9px; line-height: 1.5; }
+.filter-settings-group .ai-setup-status { color: #6845c7; font-weight: 600; }
 .settings-check { display: flex; align-items: center; gap: 7px; color: #4f566b; font-size: 9px; cursor: pointer; }
 .settings-check input { accent-color: #6845dc; }
 .settings-check-list { display: grid; gap: 8px; padding: 9px; border-radius: 7px; background: #f0f1f7; }

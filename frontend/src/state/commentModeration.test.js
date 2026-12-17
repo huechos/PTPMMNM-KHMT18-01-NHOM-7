@@ -1,3 +1,4 @@
+// Kiểm thử quy tắc lọc bình luận frontend và danh sách người gửi bị chặn.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { classifyIncomingComment, createDefaultModerationSettings } from './commentModeration.js'

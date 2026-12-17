@@ -1,3 +1,4 @@
+// Adapter kết nối frontend React với Node demo API và ánh xạ dữ liệu API sang model UI.
 import { initialComments, streams } from '../data.js'
 import { createInitialEngagement } from './engagement.js'
 import { createDefaultModerationSettings } from './commentModeration.js'
@@ -95,11 +96,12 @@ export function mapDemoComment(comment, accounts = [], moderationReasons = {}) {
   const account = accounts.find((item) => item.contact === author)
   return {
     id: comment.id,
-    streamId: '1',
+    streamId: String(comment.streamId || '1'),
     content: String(comment.text || ''),
     status: API_COMMENT_STATUS[comment.status] || 'pending',
     flag: comment.flag || null,
     reason: moderationReasons[comment.id] || comment.reason || '',
+    classifierError: Boolean(comment.classifierError),
     author,
     authorName: account?.name || author,
     createdAt: Number.isFinite(comment.ts) ? comment.ts : Date.now(),

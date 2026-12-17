@@ -3,8 +3,13 @@ const SHORTENED_DOMAINS = new Set(['bit.ly', 'tinyurl.com', 'cutt.ly', 't.co', '
 const PROMOTIONAL_TERMS = ['lừa đảo', 'kiếm tiền nhanh', 'mua ngay', 'cá độ']
 const PROFANITY_PATTERN = /(^|[^\p{L}\p{N}])(?:địt|dit|đéo|deo|lồn|lon|cặc|cac|đụ|đm|dm|đcm|dcm|đmm|dmm|vcl|vl|fuck|shit|bitch|asshole)(?=$|[^\p{L}\p{N}])/iu
 
+// Bộ lọc bình luận phía frontend: cấu hình, chuẩn hóa và phân loại quy tắc cho các luồng local/demo.
 export function createDefaultModerationSettings() {
   return {
+    ai: {
+      enabled: false,
+      sensitivity: 'balanced',
+    },
     link: {
       enabled: true,
       mode: 'whitelist',

@@ -3,7 +3,15 @@
 Đồ án môn Phát triển phần mềm mã nguồn mở của Nhóm 7. Hệ thống quản lý bài
 đăng Livestream và hỗ trợ kiểm duyệt bình luận bằng mô hình phân loại spam.
 
-## Kiến trúc mục tiêu
+## Mục lục
+
+- [Kiến trúc và tình trạng triển khai](#kiến-trúc-và-tình-trạng-triển-khai)
+- [Chạy hệ thống](#chạy-hệ-thống)
+- [Cấu trúc repository](#cấu-trúc-repository)
+- [Tiêu chí nghiệm thu](#tiêu-chí-nghiệm-thu)
+- [Tài liệu](#tài-liệu)
+
+## Kiến trúc và tình trạng triển khai
 
 ```mermaid
 %%{init: {"theme": "base", "flowchart": {"htmlLabels": true, "curve": "linear"}, "themeVariables": {"fontSize": "17px"}}}%%
@@ -12,7 +20,7 @@ flowchart LR
         direction LR
         U["NGƯỜI DÙNG<br/>Gửi bình luận"]
         PHP["ỨNG DỤNG PHP<br/>Quản lý bài đăng<br/>Kiểm duyệt bình luận"]
-        AI["PYTHON / SWEN AI<br/>Phân loại spam<br/>Trả nhãn"]
+        AI["PYTHON / QWEN / SWEN AI<br/>Phân loại bình luận<br/>Trả nhãn"]
         U -->|"Web"| PHP
         PHP <-->|"JSON"| AI
     end
@@ -42,19 +50,25 @@ flowchart LR
 
 | Thành phần | Vai trò |
 |---|---|
-| Giao diện web | Cho người xem gửi bình luận; cho người duyệt xem hàng chờ, lọc, duyệt, ẩn hoặc khôi phục |
-| Ứng dụng PHP | Đầu mối của hệ thống, kiểm tra dữ liệu, gọi Python, lưu kết quả, thực hiện quyết định kiểm duyệt |
-| Dịch vụ Python/SWEN AI | Nhận nội dung bằng JSON, sử dụng SWEN AI để phân loại spam và trả nhãn cho PHP |
-| CSDL/kho dữ liệu | Lưu bài đăng, bình luận, nhãn, quyết định, lịch sử và kết quả kiểm tra |
-| API dùng lại | Cho ứng dụng hoặc trang khác gửi bình luận và nhận trạng thái xử lý |
+| Frontend React/Vite | Viewer, Studio và tích hợp PHP API tùy chọn cho bài/bình luận |
+| Demo Node.js | Ứng dụng tham chiếu độc lập với UI HTML, JSON state và SSE |
+| Backend PHP/MySQL | API bài đăng, bình luận, phân loại, kiểm duyệt và lịch sử |
+| Python/Qwen AI | Dịch vụ Qwen cục bộ nằm trong `ai-service/`; lần đầu bật sẽ tự cài thư viện và tải model vào cache máy |
+
+Frontend, PHP API và Node demo nằm trong các thư mục riêng. Chế độ PHP của
+frontend đồng bộ bình luận/kiểm duyệt; các tương tác chưa có endpoint vẫn là
+prototype cục bộ.
 
 ## Luồng xử lý
 
 1. Quản trị viên tạo bài đăng; người dùng mở bài đăng và gửi bình luận không rỗng.
 2. PHP xác thực `post_id`, nội dung và mã yêu cầu, sau đó lưu bình luận vào CSDL.
-3. PHP gửi nội dung đến dịch vụ Python/SWEN AI qua hợp đồng JSON có giới hạn thời gian chờ.
-4. SWEN AI/Python trả nhãn phân loại; PHP lưu nhãn và kết quả riêng khỏi quyết định của người duyệt.
-5. Bình luận đạt ngưỡng nghi spam vào hàng chờ; bình luận hợp lệ được ghi nhận đã đăng.
+3. PHP gửi nội dung đến classifier đã chọn qua JSON có giới hạn thời gian chờ:
+   Python mặc định hoặc Qwen cục bộ do moderator bật trong Studio.
+4. PHP lưu nhãn phân loại riêng khỏi quyết định người duyệt. Qwen `clean` có thể
+   được đăng; `offensive`/`hate` được giữ chờ để người duyệt xem.
+5. Bình luận bị đánh dấu spam hoặc có nội dung đáng ngờ vào hàng chờ; bình luận
+   hợp lệ theo classifier được ghi nhận đã đăng.
 6. Người duyệt xem nội dung gốc, chọn **Cho đăng** hoặc **Ẩn bình luận**, đồng thời nhập lý do.
 7. PHP ghi trạng thái trước/sau, người xử lý, thời điểm và lý do; người có quyền có thể khôi phục quyết định.
 8. Khi Python lỗi hoặc quá thời gian chờ, PHP giữ bình luận trong hàng chờ để thử lại hoặc xử lý thủ công.
@@ -70,24 +84,27 @@ flowchart LR
 
 Chi tiết trách nhiệm và tiêu chí nghiệm thu:
 
-- [Sơ đồ kiến trúc và phân công](docs/SO-DO-KIEN-TRUC-VA-PHAN-CONG.md)
-- [Phân công công việc](docs/PHAN-CONG-CONG-VIEC.md)
+- [Sơ đồ kiến trúc và ranh giới module](docs/architecture/SO-DO-KIEN-TRUC-VA-PHAN-CONG.md)
+- [Phân công công việc](docs/team/PHAN-CONG-CONG-VIEC.md)
 
 ## Công nghệ mã nguồn mở
 
 | Thành phần | Công nghệ đề xuất |
 |---|---|
-| Giao diện | HTML, CSS, JavaScript |
+| Giao diện | React, Vite, HTML, CSS, JavaScript |
 | Ứng dụng backend | PHP |
 | Dịch vụ phân loại | Python và SWEN AI |
-| CSDL | SQLite hoặc MySQL/MariaDB |
+| CSDL | MySQL/MariaDB |
 | Cách giao tiếp | HTTP và JSON |
 | Quản lý mã nguồn | Git |
 
-Nhóm thống nhất công nghệ CSDL cụ thể trước khi triển khai; công nghệ vẫn phải
-đạt yêu cầu lưu trữ bền vững, truy vấn có tham số và truy vết lịch sử.
-Các thư viện và công cụ bổ sung được sử dụng trong mã nguồn phải có bản quyền
-cho phép sử dụng, sửa đổi và phân phối.
+Backend PHP hiện dùng MySQL/MariaDB với PDO, truy vấn tham số hóa và lịch sử
+quyết định khi chạy chế độ chính thức; có thể dùng chế độ PHP file-backed để
+thử giao diện và luồng kiểm duyệt trước khi tạo MySQL. Các thư viện và công cụ
+bổ sung được sử dụng trong mã nguồn phải có bản quyền cho phép sử dụng, sửa đổi
+và phân phối.
+Mã dịch vụ Qwen được lưu trong repository; trọng số model được tải từ Hugging
+Face theo giấy phép của model và không commit vì dung lượng lớn.
 
 ## Yêu cầu dữ liệu và kiểm duyệt
 
@@ -101,9 +118,9 @@ cho phép sử dụng, sửa đổi và phân phối.
 
 ## Chạy hệ thống
 
-README này mô tả hệ thống mục tiêu của đề tài. Chương trình PHP, dịch vụ Python
-và schema CSDL phải được bổ sung trong repository theo các module tương ứng
-trước khi có lệnh khởi chạy chính thức.
+Backend PHP và schema MySQL mục tiêu hiện nằm trong `php/`; hướng dẫn cài đặt,
+cấu hình, API JSON và contract kết nối Python có tại [php/README.md](php/README.md).
+Dịch vụ Python/SWEN AI vẫn là module riêng cần được tích hợp theo contract đó.
 
 Thư mục `demo/` là mẫu giao diện Livestream dùng để minh hoạ luồng người xem,
 Studio và kiểm duyệt trong lúc xây dựng đề tài. Mẫu này không phải kiến trúc
@@ -125,9 +142,15 @@ Dùng `Ctrl+C` trong terminal để dừng server. Không cần chạy `npm inst
 bản demo hiện tại. Hướng dẫn chi tiết, cấu hình server và lưu ý khi truy cập
 từ thiết bị khác nằm trong [demo/README.MD](demo/README.MD).
 
-Phần PHP + Python mục tiêu chưa có ứng dụng chạy được nên chưa có lệnh cài đặt
-hoặc khởi chạy riêng. Sẽ bổ sung hướng dẫn khi mã nguồn và công nghệ lưu trữ
-được thống nhất.
+Để thử nhanh không cần CSDL, bật PHP demo mode theo
+[php/README.md](php/README.md); mode này tự tạo dữ liệu ảo dạng JSON trong
+`php/storage/demo-state.json`. Khi cần lưu bằng MySQL, cấu hình theo cùng tài
+liệu, chạy migration rồi khởi động PHP built-in server.
+Frontend React có chế độ PHP API tùy chọn. Trong chế độ này, moderator có thể
+bật Qwen trong Studio; lần đầu lưu cấu hình, Vite tự tạo môi trường Python,
+cài thư viện và tải model cục bộ. Cần Python 3.10–3.13, Internet và nhiều GB
+dung lượng trống. Xem [hướng dẫn PHP/Qwen](php/README.md) và [dịch vụ AI](ai-service/README.md).
+Demo Node.js vẫn là ứng dụng riêng và không gọi Qwen.
 
 ## Cấu trúc repository
 
@@ -135,16 +158,19 @@ hoặc khởi chạy riêng. Sẽ bổ sung hướng dẫn khi mã nguồn và c
 .
 |-- .agents/skills/       Skills phát triển, kiểm thử, moderation, docs, Git, review, security
 |-- demo/                 Ứng dụng livestream và Studio chạy bằng Node.js
+|-- frontend/             Frontend React/Vite
+|-- php/                  Backend PHP, API, schema MySQL và integration checks
+|-- ai-service/           Dịch vụ Qwen cục bộ và cài đặt tự động khi bật AI
 |-- docs/
-|   |-- FILTER-DESIGN.md
-|   |-- PHAN-CONG-CONG-VIEC.md
-|   `-- SO-DO-KIEN-TRUC-VA-PHAN-CONG.md
-|-- demo/                 Mẫu giao diện minh hoạ
+|   |-- architecture/    Kiến trúc và ranh giới module
+|   |-- moderation/      Quy tắc kiểm duyệt
+|   |-- team/            Phân công và nghiệm thu
+|   `-- README.md        Chỉ mục tài liệu
 `-- README.md
 ```
 
-Các thư mục PHP, Python, CSDL và migration/seed sẽ được thêm theo phần bàn giao
-khi triển khai hệ thống mục tiêu.
+Contract PHP–Qwen và các giới hạn cài đặt được mô tả trong
+[php/README.md](php/README.md) và [ai-service/README.md](ai-service/README.md).
 
 ## Tiêu chí nghiệm thu
 
@@ -159,6 +185,10 @@ khi triển khai hệ thống mục tiêu.
 
 ## Tài liệu liên quan
 
-- [Thiết kế bộ lọc](docs/FILTER-DESIGN.md)
-- [Phân công công việc](docs/PHAN-CONG-CONG-VIEC.md)
-- [Sơ đồ kiến trúc và phân công](docs/SO-DO-KIEN-TRUC-VA-PHAN-CONG.md)
+- [Chỉ mục tài liệu](docs/README.md)
+- [Thiết kế bộ lọc](docs/moderation/FILTER-DESIGN.md)
+- [Phân công công việc](docs/team/PHAN-CONG-CONG-VIEC.md)
+- [Sơ đồ kiến trúc và phân công](docs/architecture/SO-DO-KIEN-TRUC-VA-PHAN-CONG.md)
+- [Hướng dẫn frontend](frontend/README.md)
+- [Hướng dẫn PHP API](php/README.md)
+- [Hướng dẫn demo Node.js](demo/README.MD)

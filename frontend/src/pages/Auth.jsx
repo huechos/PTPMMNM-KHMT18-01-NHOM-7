@@ -1,3 +1,4 @@
+// Các màn hình xác thực mẫu: đăng nhập, đăng ký, OTP, hồ sơ và khôi phục tài khoản.
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {

@@ -1,3 +1,4 @@
+// Kiểm thử state like/dislike và thay đổi tương tác không trùng đếm.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createInitialEngagement, updateReaction } from './engagement.js'

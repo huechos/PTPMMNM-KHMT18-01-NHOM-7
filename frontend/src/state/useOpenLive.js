@@ -1,3 +1,4 @@
+// Hook truy cập AppContext; ném lỗi sớm nếu component không nằm dưới AppProvider.
 import { useContext } from 'react'
 import { AppContext } from './context'
 

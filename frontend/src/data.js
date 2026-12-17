@@ -1,3 +1,4 @@
+// Dữ liệu mẫu dùng cho danh sách livestream, tài khoản nội dung và bình luận demo.
 export const categories = [
   { name: 'Gaming', icon: 'Gamepad2' },
   { name: 'Âm nhạc', icon: 'Music2' },

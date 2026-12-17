@@ -1,3 +1,4 @@
+// Máy chủ Node demo: HTTP/SSE, trạng thái livestream/bình luận và lưu trữ JSON.
 'use strict';
 
 const fs = require('node:fs');

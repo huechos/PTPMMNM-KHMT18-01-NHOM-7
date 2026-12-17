@@ -1,11 +1,13 @@
+// Trang kiểm duyệt của chủ livestream/moderator: hàng đợi, quyết định và cấu hình lọc.
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Ban, Check, ChevronDown, CircleAlert, Clock3, Eye, EyeOff, ExternalLink,
   Filter, LayoutDashboard, Link2, MessageSquareText, Pin, RotateCcw,
-  Search, ShieldCheck, SlidersHorizontal, Users, X,
+  Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, X,
 } from 'lucide-react'
 import { createDefaultModerationSettings } from '../state/commentModeration'
+import { startLocalQwenRuntime, stopLocalQwenRuntime } from '../state/phpApi'
 import { useOpenLive } from '../state/useOpenLive'
 
 const statusNames = { pending: 'Chờ duyệt', published: 'Đã đăng', hidden: 'Đã ẩn' }
@@ -17,6 +19,7 @@ function formatTime(value) {
 function mergeSettings(value = {}) {
   const defaults = createDefaultModerationSettings()
   return {
+    ai: { ...defaults.ai, ...value.ai },
     link: { ...defaults.link, ...value.link, rules: { ...defaults.link.rules, ...value.link?.rules }, whitelist: Array.isArray(value.link?.whitelist) ? value.link.whitelist : defaults.link.whitelist },
     spam: { ...defaults.spam, ...value.spam, rules: { ...defaults.spam.rules, ...value.spam?.rules } },
     words: { ...defaults.words, ...value.words, list: Array.isArray(value.words?.list) ? value.words.list : defaults.words.list },
@@ -24,14 +27,16 @@ function mergeSettings(value = {}) {
   }
 }
 
-function FilterSettingsPanel({ value, onSave, onUnblock }) {
+function FilterSettingsPanel({ value, onSave, onUnblock, phpApiMode = false, phpApiReady = false, canConfigureAi = false }) {
   const [draft, setDraft] = useState(() => ({ key: JSON.stringify(value), value: mergeSettings(value) }))
   const settingsKey = JSON.stringify(value)
   const settings = draft.key === settingsKey ? draft.value : mergeSettings(value)
+  const aiControlsEnabled = phpApiMode && phpApiReady && canConfigureAi
   const [domain, setDomain] = useState('')
   const [word, setWord] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [aiSetupMessage, setAiSetupMessage] = useState('')
 
   const updateSection = (section, patch) => setDraft((current) => {
     const currentSettings = current.key === settingsKey ? current.value : mergeSettings(value)
@@ -76,8 +81,15 @@ function FilterSettingsPanel({ value, onSave, onUnblock }) {
     event.preventDefault()
     setSaving(true)
     setError('')
+    setAiSetupMessage('')
     try {
+      if (phpApiMode && settings.ai.enabled) {
+        await startLocalQwenRuntime(setAiSetupMessage)
+      }
       await onSave(settings)
+      if (phpApiMode && !settings.ai.enabled) {
+        await stopLocalQwenRuntime()
+      }
     } catch (failure) {
       setError(failure.message)
     } finally {
@@ -89,6 +101,19 @@ function FilterSettingsPanel({ value, onSave, onUnblock }) {
     <div className="moderation-card-heading"><div><span className="eyebrow"><SlidersHorizontal size={14} /> CẤU HÌNH KIỂM DUYỆT</span><h2>Bộ lọc bình luận</h2></div></div>
     <form onSubmit={save}>
       <div className="filter-settings-grid">
+        <article className="filter-settings-group">
+          <h3><Sparkles size={16} /> Lọc bình luận bằng AI</h3>
+          <label className="settings-check"><input type="checkbox" checked={settings.ai.enabled} disabled={!aiControlsEnabled || saving} onChange={(event) => updateSection('ai', { enabled: event.target.checked })} /> Dùng Qwen3 AI cho bình luận mới</label>
+          <label className="settings-field">Mức nhận diện<select value={settings.ai.sensitivity} disabled={!aiControlsEnabled || !settings.ai.enabled || saving} onChange={(event) => updateSection('ai', { sensitivity: event.target.value })}><option value="strict">Nghiêm</option><option value="balanced">Cân bằng</option><option value="lenient">Thoáng</option></select></label>
+          <p>{phpApiMode
+            ? !canConfigureAi
+              ? 'Chỉ moderator đã xác thực mới có thể thay đổi cấu hình AI.'
+              : phpApiReady
+              ? 'Bấm Lưu cấu hình để tự cài thư viện và tải Qwen lần đầu. Model được lưu trong cache máy, không nằm trong GitHub; bình luận xúc phạm/thù ghét vẫn chờ moderator duyệt.'
+              : 'Đang tải cấu hình moderator từ PHP API; kết nối thành công để thay đổi lựa chọn AI.'
+            : 'Qwen áp dụng cho backend PHP. Chuyển frontend sang chế độ PHP để bật; Node demo hiện tiếp tục dùng bộ lọc quy tắc.'}</p>
+          {aiSetupMessage && <p className="ai-setup-status" role="status">{aiSetupMessage}</p>}
+        </article>
         <article className="filter-settings-group">
           <h3><Link2 size={16} /> Liên kết</h3>
           <label className="settings-check"><input type="checkbox" checked={settings.link.enabled} onChange={(event) => updateSection('link', { enabled: event.target.checked })} /> Bật lọc liên kết</label>
@@ -123,10 +148,10 @@ function FilterSettingsPanel({ value, onSave, onUnblock }) {
         </article>
       </div>
       {error && <p className="form-error" role="alert"><CircleAlert size={15} /> {error}</p>}
-      <div className="settings-save-row"><span>Thay đổi bộ lọc áp dụng cho bình luận mới.</span><button type="submit" className="button button-primary" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu cấu hình'}</button></div>
+      <div className="settings-save-row"><span>{phpApiMode ? 'Lựa chọn Qwen được lưu trên PHP; các quy tắc liên kết, spam và từ khóa bên dưới chỉ lưu cục bộ.' : 'Cấu hình quy tắc áp dụng cho các livestream mẫu; Qwen chỉ khả dụng qua PHP API.'}</span><button type="submit" className="button button-primary" disabled={saving || (phpApiMode && (!phpApiReady || !canConfigureAi))}>{saving ? aiSetupMessage ? 'Đang chuẩn bị Qwen…' : 'Đang lưu…' : 'Lưu cấu hình'}</button></div>
     </form>
     <div className="blocked-users">
-      <div><h3><Users size={16} /> Người dùng bị chặn</h3><p>Bình luận mới từ người bị chặn sẽ bị ẩn.</p></div>
+      <div><h3><Users size={16} /> Người dùng bị chặn</h3><p>{phpApiMode ? 'Danh sách chặn được lưu và áp dụng bởi PHP API; người bị chặn không thể gửi bình luận.' : 'Bình luận mới từ người bị chặn sẽ bị ẩn.'}</p></div>
       {settings.banned.length ? <ul>{settings.banned.map((entry) => {
         const name = typeof entry === 'string' ? entry : entry.name
         return <li key={name}><span>{name}</span><button type="button" className="button button-quiet" onClick={() => onUnblock(name)}>Bỏ chặn</button></li>
@@ -137,9 +162,9 @@ function FilterSettingsPanel({ value, onSave, onUnblock }) {
 
 export function ModerationPage() {
   const {
-    data, moderateComment, togglePinComment, blockCommentAuthor,
+    data, user, moderateComment, retryCommentClassification, togglePinComment, blockCommentAuthor,
     unblockCommentAuthor, saveModerationSettings, notify,
-    demoApiStatus, demoApiError, retryDemoApi,
+    demoApiStatus, demoApiError, retryDemoApi, phpApiMode,
   } = useOpenLive()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('pending')
@@ -153,16 +178,26 @@ export function ModerationPage() {
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [decisionBusy, setDecisionBusy] = useState(false)
+  const [retryBusyId, setRetryBusyId] = useState(null)
   const [filterNow] = useState(() => Date.now())
 
-  const counts = useMemo(() => ({
-    total: data.comments.length,
-    pending: data.comments.filter((item) => item.status === 'pending').length,
-    published: data.comments.filter((item) => item.status === 'published').length,
-    hidden: data.comments.filter((item) => item.status === 'hidden').length,
-  }), [data.comments])
+  const ownedStreams = useMemo(() => user?.role === 'moderator'
+    ? data.streams
+    : data.streams.filter((stream) => stream.owner === user?.email), [data.streams, user])
+  const ownedStreamIds = useMemo(() => new Set(ownedStreams.map((stream) => stream.id)), [ownedStreams])
+  const scopedComments = useMemo(
+    () => data.comments.filter((comment) => ownedStreamIds.has(comment.streamId)),
+    [data.comments, ownedStreamIds],
+  )
 
-  const filtered = useMemo(() => data.comments.filter((comment) => {
+  const counts = useMemo(() => ({
+    total: scopedComments.length,
+    pending: scopedComments.filter((item) => item.status === 'pending').length,
+    published: scopedComments.filter((item) => item.status === 'published').length,
+    hidden: scopedComments.filter((item) => item.status === 'hidden').length,
+  }), [scopedComments])
+
+  const filtered = useMemo(() => scopedComments.filter((comment) => {
     if (status !== 'all' && comment.status !== status) return false
     if (flag !== 'all' && comment.flag !== flag) return false
     if (streamId !== 'all' && comment.streamId !== streamId) return false
@@ -178,7 +213,7 @@ export function ModerationPage() {
       if (endDate && date >= new Date(`${endDate}T23:59:59.999`)) return false
     }
     return true
-  }).sort((a, b) => b.createdAt - a.createdAt), [data.comments, endDate, filterNow, flag, query, startDate, status, streamId, timeRange])
+  }).sort((a, b) => b.createdAt - a.createdAt), [scopedComments, endDate, filterNow, flag, query, startDate, status, streamId, timeRange])
 
   const openDecision = (comment, nextStatus) => {
     setSelected(comment)
@@ -247,14 +282,14 @@ export function ModerationPage() {
     <div className="page-title-row" id="moderation-overview"><div><span className="eyebrow"><ShieldCheck size={14} /> KHÔNG GIAN QUẢN TRỊ</span><h1>Kiểm duyệt bình luận</h1><p>Giữ cuộc trò chuyện an toàn và tích cực cho cộng đồng.</p></div><span className="moderation-date"><Clock3 size={15} /> Cập nhật trực tiếp</span></div>
 
     {demoApiStatus !== 'connected' && <div className={`api-connection-state api-connection-${demoApiStatus}`} role={demoApiStatus === 'error' ? 'alert' : 'status'}>
-      <span>{demoApiStatus === 'loading' ? 'Đang kết nối API và luồng sự kiện…' : demoApiError || 'Mất kết nối thời gian thực; đang thử kết nối lại…'}</span>
+      <span>{demoApiStatus === 'loading' ? phpApiMode ? 'Đang kết nối PHP API…' : 'Đang kết nối API và luồng sự kiện…' : demoApiError || 'Mất kết nối; đang thử kết nối lại…'}</span>
       {(demoApiStatus === 'error' || demoApiStatus === 'disconnected') && <button className="button button-quiet" type="button" onClick={retryDemoApi}>Thử kết nối lại</button>}
     </div>}
 
     {data.demoStream && <div className="moderation-live-summary"><span><i className="live-dot" /> LIVE</span><strong>{data.demoStream.title}</strong><span><Eye size={14} /> {data.demoStream.viewers.toLocaleString('vi-VN')} người xem</span></div>}
 
     <div className="moderation-stats">
-      <article><span className="stat-icon stat-violet"><Users size={18} /></span><span>Người xem hiện tại</span><strong>{data.streams[0].viewers.toLocaleString('vi-VN')}</strong><small>{data.demoStream ? 'đồng bộ từ demo API' : 'dữ liệu mẫu'}</small></article>
+      <article><span className="stat-icon stat-violet"><Users size={18} /></span><span>Người xem hiện tại</span><strong>{data.streams[0].viewers.toLocaleString('vi-VN')}</strong><small>{data.demoStream ? (phpApiMode ? 'đồng bộ PHP API' : 'đồng bộ từ demo API') : 'dữ liệu mẫu'}</small></article>
       <article><span className="stat-icon stat-violet"><MessageSquareText size={18} /></span><span>Tổng bình luận</span><strong>{counts.total}</strong><small>trên toàn bộ livestream</small></article>
       <article><span className="stat-icon stat-yellow"><Clock3 size={18} /></span><span>Đang chờ duyệt</span><strong>{counts.pending}</strong><small>cần được xem xét</small></article>
       <article><span className="stat-icon stat-green"><Check size={18} /></span><span>Đã đăng</span><strong>{counts.published}</strong><small>được hiển thị công khai</small></article>
@@ -266,8 +301,8 @@ export function ModerationPage() {
       <div className="moderation-filters" id="moderation-filters">
         <label className="moderation-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm nội dung hoặc người gửi..." aria-label="Tìm nội dung hoặc người gửi" /></label>
         <label className="select-filter"><Filter size={15} /><select aria-label="Lọc theo trạng thái" value={status} onChange={(event) => setStatus(event.target.value)}><option value="all">Mọi trạng thái</option><option value="pending">Chờ duyệt</option><option value="published">Đã đăng</option><option value="hidden">Đã ẩn</option></select><ChevronDown size={14} /></label>
-        <label className="select-filter"><select aria-label="Lọc theo livestream" value={streamId} onChange={(event) => setStreamId(event.target.value)}><option value="all">Mọi livestream</option>{data.streams.map((stream) => <option value={stream.id} key={stream.id}>{stream.streamer} — {stream.category}</option>)}</select><ChevronDown size={14} /></label>
-        <label className="select-filter"><select aria-label="Lọc theo loại vi phạm" value={flag} onChange={(event) => setFlag(event.target.value)}><option value="all">Mọi loại nội dung</option><option value="link">Link lạ</option><option value="spam">Spam</option><option value="word">Từ ngữ</option></select><ChevronDown size={14} /></label>
+        <label className="select-filter"><select aria-label="Lọc theo livestream" value={streamId} onChange={(event) => setStreamId(event.target.value)}><option value="all">Mọi livestream</option>{ownedStreams.map((stream) => <option value={stream.id} key={stream.id}>{stream.streamer} — {stream.category}</option>)}</select><ChevronDown size={14} /></label>
+        <label className="select-filter"><select aria-label="Lọc theo loại vi phạm" value={flag} onChange={(event) => setFlag(event.target.value)}><option value="all">Mọi loại nội dung</option><option value="link">Link lạ</option><option value="spam">Spam</option><option value="ai">AI: xúc phạm / thù ghét</option><option value="word">Từ ngữ</option></select><ChevronDown size={14} /></label>
         <label className="select-filter"><select aria-label="Lọc theo thời gian" value={timeRange} onChange={(event) => setTimeRange(event.target.value)}><option value="all">Mọi thời gian</option><option value="today">Hôm nay</option><option value="7days">7 ngày gần đây</option><option value="custom">Tùy chọn khoảng ngày</option></select><ChevronDown size={14} /></label>
         {timeRange === 'custom' && <>
           <label className="date-filter"><span>Từ</span><input type="date" aria-label="Từ ngày" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
@@ -288,7 +323,7 @@ export function ModerationPage() {
               <div className="moderation-meta"><strong>{authorName}</strong><span>{comment.author}</span><span>·</span><time>{formatTime(comment.createdAt)}</time><span className={`moderation-status status-${comment.status}`}>{statusNames[comment.status]}</span>{pinned && <span className="pin-status"><Pin size={12} /> Đã ghim</span>}</div>
               <p>{comment.content}</p>
               <span className="moderation-stream"><span className="live-dot" /> {stream?.title || 'Livestream không xác định'}</span>
-              {comment.reason && <small className="decision-reason">Lý do xử lý: {comment.reason}</small>}
+              {comment.reason && <small className="decision-reason">{comment.classifierError ? 'Lỗi phân loại: ' : phpApiMode && (['spam', 'ai'].includes(comment.flag) || comment.classifierLabel) ? 'Lý do phân loại: ' : 'Lý do xử lý: '}{comment.reason}</small>}
             </div>
             <div className="moderation-actions">
               <button type="button" className="icon-button" title="Xem nội dung gốc" aria-label="Xem nội dung gốc" onClick={() => { setSelected(comment); setDecision('view') }}><Eye size={17} /></button>
@@ -306,28 +341,38 @@ export function ModerationPage() {
                   notify(failure.message, 'error')
                 }
               }}><Ban size={17} /></button>}
-              {comment.status !== 'published' && <button type="button" className="icon-button approve-action" title="Cho đăng" aria-label="Cho đăng bình luận" onClick={() => openDecision(comment, 'published')}><Check size={17} /></button>}
+              {comment.status !== 'published' && !(phpApiMode && comment.status === 'hidden') && <button type="button" className="icon-button approve-action" title="Cho đăng" aria-label="Cho đăng bình luận" onClick={() => openDecision(comment, 'published')}><Check size={17} /></button>}
               {comment.status !== 'hidden' && <button type="button" className="icon-button hide-action" title="Ẩn bình luận" aria-label="Ẩn bình luận" onClick={() => openDecision(comment, 'hidden')}><EyeOff size={17} /></button>}
-              {comment.status === 'hidden' && <button type="button" className="icon-button approve-action" title="Khôi phục về chờ duyệt" aria-label="Khôi phục bình luận" onClick={() => openDecision(comment, 'pending')}><RotateCcw size={17} /></button>}
+              {comment.status === 'hidden' && <button type="button" className="icon-button approve-action" title={phpApiMode ? 'Khôi phục và cho đăng' : 'Khôi phục về chờ duyệt'} aria-label={phpApiMode ? 'Khôi phục và cho đăng bình luận' : 'Khôi phục bình luận'} onClick={() => openDecision(comment, phpApiMode ? 'published' : 'pending')}><RotateCcw size={17} /></button>}
+              {phpApiMode && comment.status === 'pending' && comment.classifierError && <button type="button" className="icon-button" title="Thử phân loại lại" aria-label="Thử phân loại lại" disabled={retryBusyId === comment.id} onClick={async () => {
+                setRetryBusyId(comment.id)
+                try {
+                  await retryCommentClassification(comment.id)
+                } catch (failure) {
+                  notify(failure.message, 'error')
+                } finally {
+                  setRetryBusyId(null)
+                }
+              }}><RotateCcw size={17} /></button>}
             </div>
           </article>
         })}
       </div>
     </section>
 
-    <FilterSettingsPanel value={data.moderationSettings} onSave={saveSettings} onUnblock={handleUnblock} />
+    <FilterSettingsPanel value={data.moderationSettings} onSave={saveSettings} onUnblock={handleUnblock} phpApiMode={phpApiMode} phpApiReady={demoApiStatus === 'connected'} canConfigureAi={user?.role === 'moderator' || ownedStreams.length > 0} />
 
     {selected && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null) }}>
       <section className="decision-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" onKeyDown={(event) => { if (event.key === 'Escape') setSelected(null) }}>
         <button className="modal-close icon-button" type="button" aria-label="Đóng" autoFocus={decision === 'view'} onClick={() => setSelected(null)}><X size={18} /></button>
         <span className="eyebrow">{decision === 'view' ? 'NỘI DUNG GỐC' : 'XÁC NHẬN QUYẾT ĐỊNH'}</span>
-        <h2 id="modal-title">{decision === 'view' ? 'Chi tiết bình luận' : decision === 'published' ? 'Cho đăng bình luận?' : decision === 'hidden' ? 'Ẩn bình luận?' : 'Khôi phục bình luận?'}</h2>
+        <h2 id="modal-title">{decision === 'view' ? 'Chi tiết bình luận' : decision === 'published' ? phpApiMode && selected?.status === 'hidden' ? 'Khôi phục và cho đăng bình luận?' : 'Cho đăng bình luận?' : decision === 'hidden' ? 'Ẩn bình luận?' : 'Khôi phục bình luận?'}</h2>
         <div className="original-comment"><p>{selected.content}</p><small>{selected.authorName || 'Người xem'} · {selected.author} · {formatTime(selected.createdAt)}</small><span>{data.streams.find((stream) => stream.id === selected.streamId)?.title || 'Livestream'}</span><span className={`moderation-status status-${selected.status}`}>{statusNames[selected.status]}</span></div>
         {decision === 'view' ? <button className="button button-secondary modal-done" type="button" onClick={() => setSelected(null)}>Đóng</button> : <form onSubmit={confirmDecision}>
           <label htmlFor="decision-reason">Lý do xử lý <span>(bắt buộc)</span></label>
           <textarea id="decision-reason" autoFocus value={reason} onChange={(event) => setReason(event.target.value)} rows="3" maxLength="300" required placeholder="Ghi lý do để lưu vào lịch sử..." />
           {error && <p className="form-error" role="alert"><CircleAlert size={15} /> {error}</p>}
-          <div className="modal-actions"><button className="button button-secondary" type="button" disabled={decisionBusy} onClick={() => setSelected(null)}>Hủy</button><button className="button button-primary" type="submit" disabled={decisionBusy}>{decisionBusy ? 'Đang xử lý...' : decision === 'published' ? 'Cho đăng' : decision === 'hidden' ? 'Ẩn bình luận' : 'Khôi phục'}</button></div>
+          <div className="modal-actions"><button className="button button-secondary" type="button" disabled={decisionBusy} onClick={() => setSelected(null)}>Hủy</button><button className="button button-primary" type="submit" disabled={decisionBusy}>{decisionBusy ? 'Đang xử lý...' : decision === 'published' ? phpApiMode && selected?.status === 'hidden' ? 'Khôi phục và cho đăng' : 'Cho đăng' : decision === 'hidden' ? 'Ẩn bình luận' : 'Khôi phục'}</button></div>
         </form>}
       </section>
     </div>}

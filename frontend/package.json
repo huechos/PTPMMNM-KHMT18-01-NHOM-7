@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "test": "node --test src/state/commentModeration.test.js src/state/demoApi.test.js src/state/engagement.test.js",
+    "test": "node --test src/state/commentModeration.test.js src/state/demoApi.test.js src/state/engagement.test.js src/state/phpApi.test.js",
     "preview": "vite preview"
   },
   "dependencies": {

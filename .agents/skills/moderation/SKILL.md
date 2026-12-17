@@ -7,7 +7,7 @@ description: >-
 
 # Comment moderation
 
-Read `docs/FILTER-DESIGN.md`, `demo/js/store.js`, and `demo/server.js` before
+Read `docs/moderation/FILTER-DESIGN.md`, `demo/js/store.js`, and `demo/server.js` before
 changing filtering behavior. Treat the design document as intent and verify
 current behavior in both classifiers before editing.
 
@@ -23,6 +23,13 @@ spam, then blocked words. Owner comments bypass classification. Use these states
 The API server classifies new comments using current settings. Do not trust a
 browser-supplied moderation status as authoritative.
 
+The separate PHP backend uses `pending`, `published`, and `hidden`; its
+classifier label is stored separately from moderator status. The React
+frontend's optional PHP mode maps those states to the Node demo's
+`held`/`visible`/`removed` representation at the UI boundary. In PHP mode,
+moderators can opt into Qwen: `safe` maps to `clean`, while `impolite` and
+`insult` map to `offensive` and `hate` and remain pending for human review.
+
 ## Change checklist
 
 - Keep the browser classifier in `demo/js/store.js` and server classifier in
@@ -35,7 +42,7 @@ browser-supplied moderation status as authoritative.
   defaults, or action semantics.
 - Keep Studio's pre-labelled sample comments clearly separate from classifier
   tests.
-- Update `docs/FILTER-DESIGN.md` for intended behavior changes and verify the
+- Update `docs/moderation/FILTER-DESIGN.md` for intended behavior changes and verify the
   demo README does not claim behavior contradicted by the implementation.
 
 ## Validation

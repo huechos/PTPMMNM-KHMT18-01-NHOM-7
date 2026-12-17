@@ -1,0 +1,94 @@
+<?php
+// Kiểm thử toàn bộ luồng demo file-backed, gồm live/comment/chặn người gửi.
+declare(strict_types=1);
+
+use LiveTube\Backend\ApiException;
+use LiveTube\Backend\Classifier;
+use LiveTube\Backend\DemoFileApi;
+use LiveTube\Backend\QwenClassifierResponse;
+
+require_once __DIR__ . '/../src/Http.php';
+require_once __DIR__ . '/../src/Database.php';
+require_once __DIR__ . '/../src/Text.php';
+require_once __DIR__ . '/../src/Classifier.php';
+require_once __DIR__ . '/../src/DemoFileApi.php';
+
+final class DemoTestClassifier implements Classifier
+{
+    public array $options = [];
+
+    public function classify(string $requestId, string $text, array $options = []): array
+    {
+        $this->options[] = $options;
+        return QwenClassifierResponse::parse(
+            '{"label":"insult","reason":"Mô hình giả lập đánh dấu để moderator xem.","evidence":[]}',
+        );
+    }
+}
+
+function assertDemo(bool $condition, string $message): void
+{
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
+
+$directory = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'livetube-demo-test-' . bin2hex(random_bytes(6));
+if (!mkdir($directory, 0700, true)) {
+    throw new RuntimeException('Could not create temporary demo test directory.');
+}
+$path = $directory . DIRECTORY_SEPARATOR . 'state.json';
+$classifier = new DemoTestClassifier();
+try {
+    $api = new DemoFileApi($path, $classifier);
+    assertDemo(count($api->listPosts()) === 1, 'Demo store should seed a sample post.');
+    assertDemo(count($api->listModerationComments(['post_id' => '1'])) === 5, 'Demo store should seed virtual comments.');
+    assertDemo(count($api->listPublishedComments(1)) === 2, 'Public route should return published samples only.');
+
+    try {
+        $api->submitComment(1, 'Tester', '   ', 'demo-empty-comment');
+        throw new RuntimeException('Empty virtual comment should be rejected.');
+    } catch (ApiException $error) {
+        assertDemo($error->status === 422, 'Empty virtual comment should return 422.');
+    }
+
+    $spam = $api->submitComment(1, 'Tester', 'Mua ngay ưu đãi, kiếm tiền nhanh', 'demo-spam-request-1');
+    assertDemo($spam['comment']['status'] === 'pending', 'Virtual spam should be held for review.');
+    $replay = $api->submitComment(1, 'Tester', 'Mua ngay ưu đãi, kiếm tiền nhanh', 'demo-spam-request-1');
+    assertDemo(!$replay['created'] && $replay['comment']['id'] === $spam['comment']['id'], 'Virtual replay should not duplicate comments.');
+
+    $settings = $api->saveClassifierSettings('qwen', 'strict');
+    assertDemo($settings['classifier_mode'] === 'qwen', 'Qwen setting should persist in virtual data.');
+    $qwen = $api->submitComment(1, 'Tester', 'Nội dung gửi qua classifier giả lập', 'demo-qwen-request-1');
+    assertDemo($qwen['comment']['status'] === 'pending', 'Qwen unsafe results should remain pending.');
+    assertDemo($qwen['comment']['classifier_label'] === 'hate', 'Qwen label should be persisted.');
+    assertDemo($classifier->options[0]['sensitivity'] === 'strict', 'Qwen sensitivity should be forwarded.');
+
+    $moderated = $api->moderate((int) $spam['comment']['id'], 'published', 'Đã rà soát nội dung.', 'demo-moderator');
+    assertDemo($moderated['status'] === 'published', 'Moderator decision should update virtual state.');
+    $history = $api->moderationHistory((int) $spam['comment']['id']);
+    assertDemo(count($history) === 1 && $history[0]['previous_status'] === 'pending', 'Virtual history should record before/after status.');
+
+    $blocked = $api->blockAuthor('blocked-user@example.test', 'demo-moderator', 'Repeated harassment');
+    assertDemo($blocked['author_name'] === 'blocked-user@example.test', 'Block author should persist.');
+    assertDemo(count($api->listBlockedAuthors()) === 1, 'Blocked authors should be listed.');
+    try {
+        $api->submitComment(1, 'blocked-user@example.test', 'I should be blocked', 'demo-blocked-request-1');
+        throw new RuntimeException('Blocked author should not be able to submit.');
+    } catch (ApiException $error) {
+        assertDemo($error->status === 403 && $error->errorCode === 'author_blocked', 'Blocked author should return 403.');
+    }
+    $unblocked = $api->unblockAuthor('blocked-user@example.test');
+    assertDemo($unblocked['unblocked'], 'Unblock author should remove the block.');
+
+    $api->reset();
+    assertDemo(count($api->listModerationComments(['post_id' => '1'])) === 5, 'Reset should restore the virtual sample data.');
+    fwrite(STDOUT, "PHP file-backed demo checks passed.\n");
+} finally {
+    if (is_file($path) && !unlink($path)) {
+        throw new RuntimeException('Could not remove temporary demo test file.');
+    }
+    if (is_dir($directory) && !rmdir($directory)) {
+        throw new RuntimeException('Could not remove temporary demo test directory.');
+    }
+}

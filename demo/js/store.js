@@ -1,5 +1,6 @@
 /*
  * LiveTube – lớp dữ liệu của bản DEMO frontend + server.
+ * Store này đồng bộ API/SSE và dùng localStorage làm cache khi chạy ngoại tuyến.
  *
  * Khi chạy qua server, localStorage là cache còn API/SSE đồng bộ giữa các máy.
  * Mở trực tiếp bằng file vẫn dùng localStorage để chạy bản demo ngoại tuyến.

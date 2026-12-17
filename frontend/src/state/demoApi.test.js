@@ -1,3 +1,4 @@
+// Kiểm thử adapter Node demo API, ánh xạ và xử lý phản hồi không hợp lệ.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fetchDemoState } from './demoApi.js'

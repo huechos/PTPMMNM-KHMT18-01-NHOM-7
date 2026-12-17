@@ -1,3 +1,4 @@
+// State toàn ứng dụng: phiên đăng nhập, dữ liệu live, bình luận, tương tác và thao tác người dùng.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppContext } from './context'
 import { initialComments, streams } from '../data'
@@ -6,10 +7,16 @@ import { createInitialEngagement, updateReaction } from './engagement'
 import {
   connectToDemoApi, mapDemoComment, mapDemoStatus, postDemoAction,
 } from './demoApi'
+import {
+  blockPhpCommentAuthor, connectToPhpApi, createPhpLive, mapPhpCommentToDemo, retryPhpCommentClassification,
+  savePhpClassifierSettings, setPhpCommentStatus, submitPhpComment,
+  unblockPhpCommentAuthor,
+} from './phpApi'
 
 const APP_KEY = 'openlive.prototype.data.v1'
 const SESSION_KEY = 'openlive.prototype.session.v1'
 const DEMO_OTP = '123456'
+const PHP_API_MODE = import.meta.env.VITE_LIVETUBE_BACKEND === 'php'
 const encoder = new TextEncoder()
 
 function normalizeContact(value, method = 'auto') {
@@ -25,11 +32,15 @@ function normalizeContact(value, method = 'auto') {
 function readData() {
   try {
     const saved = JSON.parse(localStorage.getItem(APP_KEY) || 'null')
-    const defaultEngagement = createInitialEngagement(streams)
+    const customStreams = Array.isArray(saved?.customStreams)
+      ? saved.customStreams.filter((stream) => stream && typeof stream.id === 'string')
+      : []
+    const allStreams = [...streams, ...customStreams]
+    const defaultEngagement = createInitialEngagement(allStreams)
     const savedEngagement = saved?.engagement && typeof saved.engagement === 'object' && !Array.isArray(saved.engagement)
       ? saved.engagement
       : {}
-    const engagement = Object.fromEntries(streams.map((stream) => {
+    const engagement = Object.fromEntries(allStreams.map((stream) => {
       const defaults = defaultEngagement[stream.id]
       const value = savedEngagement[stream.id] && typeof savedEngagement[stream.id] === 'object'
         ? savedEngagement[stream.id]
@@ -60,6 +71,7 @@ function readData() {
       moderationReasons: saved?.moderationReasons && typeof saved.moderationReasons === 'object'
         ? saved.moderationReasons
         : {},
+      customStreams,
     }
   } catch (error) {
     console.error('Không đọc được dữ liệu OpenLive mô phỏng:', error)
@@ -71,6 +83,7 @@ function readData() {
       notifications: [],
       moderationSettings: createDefaultModerationSettings(),
       moderationReasons: {},
+      customStreams: [],
     }
   }
 }
@@ -141,14 +154,21 @@ export function AppProvider({ children }) {
       : current)
   }, [])
 
-  useEffect(() => connectToDemoApi({
-    onState: applyDemoState,
-    onStatus: (status, error) => {
-      setDemoApiStatus(status)
-      setDemoApiError(error || '')
-    },
-    onError: (error) => setDemoApiError(error.message || 'Không thể kết nối máy chủ LiveTube.'),
-  }), [applyDemoState, demoApiAttempt])
+  const phpModerator = PHP_API_MODE && user?.role === 'moderator'
+
+  useEffect(() => {
+    const callbacks = {
+      onState: applyDemoState,
+      onStatus: (status, error) => {
+        setDemoApiStatus(status)
+        setDemoApiError(error || '')
+      },
+      onError: (error) => setDemoApiError(error.message || 'Không thể kết nối máy chủ LiveTube.'),
+    }
+    return PHP_API_MODE
+      ? connectToPhpApi({ ...callbacks, moderator: phpModerator })
+      : connectToDemoApi(callbacks)
+  }, [applyDemoState, demoApiAttempt, phpModerator])
 
   const retryDemoApi = useCallback(() => {
     setDemoApiStatus('loading')
@@ -263,6 +283,34 @@ export function AppProvider({ children }) {
     if (!user) throw new Error('Vui lòng đăng nhập để bình luận.')
     const trimmed = content.trim()
     if (!trimmed) throw new Error('Bình luận không được để trống.')
+    if (streamId === '1' && PHP_API_MODE) {
+      const postId = demoApiState?.stream.postId
+      if (!postId) throw new Error(demoApiError || 'Chưa tải được bài mẫu từ PHP API.')
+      const savedComment = await submitPhpComment(postId, user.email, trimmed)
+      const demoComment = mapPhpCommentToDemo(savedComment)
+      setDemoApiState((current) => current ? {
+        ...current,
+        version: current.version,
+        comments: [...current.comments.filter((item) => item.id !== demoComment.id), demoComment],
+      } : current)
+      const comment = mapDemoComment(demoComment, data.accounts, data.moderationReasons)
+      if (comment.status !== 'published') {
+        updateData((current) => ({
+          ...current,
+          comments: [...current.comments.filter((item) => item.id !== comment.id), comment],
+        }))
+      }
+      return comment
+    }
+    if (PHP_API_MODE) {
+      const savedComment = await submitPhpComment(streamId, user.email, trimmed)
+      const demoComment = mapPhpCommentToDemo(savedComment)
+      setDemoApiState((current) => current ? {
+        ...current,
+        comments: [...current.comments.filter((item) => String(item.id) !== String(demoComment.id)), demoComment],
+      } : current)
+      return mapDemoComment(demoComment, data.accounts, data.moderationReasons)
+    }
     if (streamId === '1') {
       const commentId = `c-${crypto.randomUUID()}`
       const state = await sendDemoAction({
@@ -314,7 +362,7 @@ export function AppProvider({ children }) {
       }
     })
     return comment
-  }, [data.accounts, data.comments, data.moderationReasons, data.moderationSettings, demoApiState, sendDemoAction, updateData, user])
+  }, [data.accounts, data.comments, data.moderationReasons, data.moderationSettings, demoApiError, demoApiState, sendDemoAction, updateData, user])
 
   const moderateComment = useCallback(async (id, status, reason) => {
     const comment = data.comments.find((item) => item.id === id)
@@ -329,6 +377,23 @@ export function AppProvider({ children }) {
       hidden: ['pending', 'published'],
     }
     if (!allowedTransitions[comment.status]?.includes(status)) throw new Error('Không thể chuyển bình luận từ trạng thái hiện tại.')
+    if (comment.streamId === '1' && PHP_API_MODE) {
+      if (user?.role !== 'moderator') throw new Error('Chỉ moderator mới có thể duyệt bình luận.')
+      if (status === 'pending') throw new Error('PHP API chỉ hỗ trợ cho đăng hoặc ẩn bình luận.')
+      const savedComment = await setPhpCommentStatus(id, status, reason.trim())
+      const demoComment = mapPhpCommentToDemo(savedComment)
+      setDemoApiState((current) => current ? {
+        ...current,
+        version: current.version,
+        comments: [...current.comments.filter((item) => item.id !== demoComment.id), demoComment],
+      } : current)
+      updateData((current) => ({
+        ...current,
+        moderationReasons: { ...current.moderationReasons, [id]: reason.trim() },
+      }))
+      notify(status === 'published' ? 'Bình luận đã được cho đăng.' : 'Bình luận đã được ẩn.')
+      return
+    }
     if (comment.streamId === '1') {
       await sendDemoAction({ type: 'setStatus', id, status: mapDemoStatus(status), reason: reason.trim() })
       updateData((current) => ({
@@ -359,10 +424,39 @@ export function AppProvider({ children }) {
       }],
     }))
     notify(status === 'published' ? 'Bình luận đã được cho đăng.' : status === 'hidden' ? 'Bình luận đã được ẩn.' : 'Bình luận đã trở lại hàng chờ.')
-  }, [data.accounts, data.comments, data.moderationReasons, demoApiState, notify, sendDemoAction, updateData])
+  }, [data.accounts, data.comments, data.moderationReasons, demoApiState, notify, sendDemoAction, updateData, user])
+
+  const retryCommentClassification = useCallback(async (id) => {
+    if (!PHP_API_MODE) throw new Error('Thử phân loại lại chỉ dùng được với PHP API.')
+    if (user?.role !== 'moderator') throw new Error('Chỉ moderator mới có thể thử phân loại lại.')
+    const savedComment = await retryPhpCommentClassification(id)
+    const demoComment = mapPhpCommentToDemo(savedComment)
+    setDemoApiState((current) => current ? {
+      ...current,
+      version: current.version,
+      comments: [...current.comments.filter((item) => item.id !== demoComment.id), demoComment],
+    } : current)
+    const comment = mapDemoComment(demoComment, data.accounts, data.moderationReasons)
+    notify(comment.classifierError
+      ? 'Dịch vụ phân loại chưa phản hồi; bình luận vẫn đang chờ duyệt.'
+      : comment.status === 'published'
+        ? 'Phân loại hoàn tất; bình luận đã được đăng.'
+        : 'Phân loại hoàn tất; bình luận vẫn đang chờ duyệt.')
+    return comment
+  }, [data.accounts, data.moderationReasons, notify, user])
 
   const toggleReaction = useCallback(async (streamId, reaction) => {
     if (!user) throw new Error('Vui lòng đăng nhập để tương tác.')
+    if (PHP_API_MODE) {
+      updateData((current) => ({
+        ...current,
+        engagement: {
+          ...current.engagement,
+          [streamId]: updateReaction(current.engagement[streamId], user.email, reaction),
+        },
+      }))
+      return
+    }
     if (streamId === '1' && !demoApiState) throw new Error(demoApiError || 'Chưa kết nối máy chủ LiveTube.')
     const storedReaction = data.engagement[streamId]?.reactions[user.email] || null
     const apiLikedBefore = streamId === '1' && Boolean(demoApiState?.stream.viewerLiked)
@@ -415,7 +509,7 @@ export function AppProvider({ children }) {
       || (remoteComment ? mapDemoComment(remoteComment, data.accounts, data.moderationReasons) : null)
     if (!comment) throw new Error('Không tìm thấy bình luận.')
     if (comment.status !== 'published') throw new Error('Chỉ có thể ghim bình luận đã đăng.')
-    if (streamId === '1') {
+    if (streamId === '1' && !PHP_API_MODE) {
       if (!remoteComment) throw new Error('Không tìm thấy bình luận trên máy chủ LiveTube.')
       const state = await sendDemoAction({ type: 'togglePin', id: commentId })
       return state.stream.pinnedId === commentId
@@ -435,7 +529,7 @@ export function AppProvider({ children }) {
   }, [data.accounts, data.comments, data.engagement, data.moderationReasons, demoApiState, sendDemoAction, updateData, user])
 
   const toggleFollow = useCallback(async (streamer, streamId) => {
-    if (streamId === '1') {
+    if (streamId === '1' && !PHP_API_MODE) {
       const state = await sendDemoAction({ type: 'toggleSubscribe' })
       return state.stream.subscribed
     }
@@ -448,21 +542,111 @@ export function AppProvider({ children }) {
     return !data.follows.includes(streamer)
   }, [data.follows, sendDemoAction, updateData])
 
+  const createLive = useCallback(async ({ title, description, category }) => {
+    if (!user) throw new Error('Vui lòng đăng nhập để tạo livestream.')
+    const cleanTitle = String(title || '').trim()
+    const cleanDescription = String(description || '').trim()
+    if (!cleanTitle) throw new Error('Vui lòng nhập tiêu đề livestream.')
+    if (!cleanDescription) throw new Error('Vui lòng nhập mô tả livestream.')
+    const account = data.accounts.find((item) => item.contact === user.email)
+    const ownerName = account?.name || user.name || user.email
+    if (PHP_API_MODE) {
+      const post = await createPhpLive({
+        title: cleanTitle,
+        description: cleanDescription,
+        ownerName,
+        ownerId: user.email,
+      })
+      notify('Đã tạo livestream. Những người khác dùng cùng PHP API sẽ thấy trong danh sách.')
+      return {
+        id: String(post.id),
+        title: String(post.title || cleanTitle),
+        description: String(post.body || cleanDescription),
+        streamer: ownerName,
+        handle: `@${ownerName.toLocaleLowerCase('vi').replace(/[^a-z0-9]+/gi, '').slice(0, 24) || 'streamer'}`,
+        category: String(category || 'Giải trí'),
+        viewers: 0,
+        avatar: ownerName.slice(0, 1).toUpperCase(),
+        color: 'violet',
+        art: '◉',
+        started: 'Đang phát trực tiếp',
+        featured: false,
+        owner: user.email,
+        createdAt: Date.now(),
+      }
+    }
+    const id = `live-${crypto.randomUUID()}`
+    const stream = {
+      id,
+      title: cleanTitle,
+      description: cleanDescription,
+      streamer: ownerName,
+      handle: `@${ownerName.toLocaleLowerCase('vi').replace(/[^a-z0-9]+/gi, '').slice(0, 24) || 'streamer'}`,
+      category: String(category || 'Giải trí'),
+      viewers: 0,
+      avatar: ownerName.slice(0, 1).toUpperCase(),
+      color: 'violet',
+      art: '◉',
+      started: 'Đang phát trực tiếp',
+      featured: false,
+      owner: user.email,
+      createdAt: Date.now(),
+    }
+    updateData((current) => ({
+      ...current,
+      customStreams: [...(current.customStreams || []), stream],
+      engagement: {
+        ...current.engagement,
+        [id]: { likes: 0, dislikes: 0, reactions: {}, pinnedCommentId: null },
+      },
+    }))
+    notify('Đã tạo livestream. Những người khác có thể xem trong danh sách đang phát.')
+    return stream
+  }, [data.accounts, notify, updateData, user])
+
   const saveModerationSettings = useCallback(async (settings) => {
-    if (demoApiState) await sendDemoAction({ type: 'saveSettings', settings })
-    updateData((current) => ({ ...current, moderationSettings: settings }))
-  }, [demoApiState, sendDemoAction, updateData])
+    let nextSettings = settings
+    if (PHP_API_MODE) {
+      if (user?.role !== 'moderator') {
+        updateData((current) => ({ ...current, moderationSettings: nextSettings }))
+        return
+      }
+      if (demoApiStatus !== 'connected') throw new Error(demoApiError || 'Kết nối PHP API trước khi lưu cấu hình AI.')
+      const ai = await savePhpClassifierSettings(settings.ai)
+      nextSettings = { ...settings, ai }
+      setDemoApiState((current) => current
+        ? { ...current, settings: { ...current.settings, ai } }
+        : current)
+    } else if (demoApiState) {
+      await sendDemoAction({ type: 'saveSettings', settings })
+    }
+    updateData((current) => ({ ...current, moderationSettings: nextSettings }))
+  }, [demoApiError, demoApiState, demoApiStatus, sendDemoAction, updateData, user])
 
   const blockCommentAuthor = useCallback(async (author) => {
-    if (user?.role !== 'moderator') throw new Error('Chỉ moderator mới có thể chặn người gửi.')
     if (!author) throw new Error('Không xác định được người gửi.')
+    if (user?.role !== 'moderator' && !data.customStreams?.some((stream) => stream.owner === user?.email)) {
+      throw new Error('Chỉ chủ livestream hoặc moderator mới có thể chặn người gửi.')
+    }
     const entry = data.moderationSettings.banned.find((item) => (typeof item === 'string' ? item : item.name) === author)
     if (entry) return
     const settings = {
       ...data.moderationSettings,
       banned: [...data.moderationSettings.banned, { name: author, at: Date.now() }],
     }
-    if (demoApiState) {
+    if (PHP_API_MODE) {
+      await blockPhpCommentAuthor(author, 'Người gửi đã bị người kiểm duyệt chặn.')
+      updateData((current) => ({
+        ...current,
+        moderationSettings: settings,
+        comments: current.comments.map((item) => item.author === author
+          ? { ...item, status: 'hidden', reason: 'Người gửi đã bị chặn.' }
+          : item),
+      }))
+      notify('Đã chặn người gửi và ẩn bình luận của họ.')
+      return
+    }
+    if (demoApiState && !PHP_API_MODE) {
       await sendDemoAction({ type: 'ban', name: author })
       updateData((current) => ({
         ...current,
@@ -481,22 +665,30 @@ export function AppProvider({ children }) {
       }))
     }
     notify('Đã chặn người gửi và ẩn bình luận của họ.')
-  }, [data.moderationSettings, demoApiState, notify, sendDemoAction, updateData, user])
+  }, [data.customStreams, data.moderationSettings, demoApiState, notify, sendDemoAction, updateData, user])
 
   const unblockCommentAuthor = useCallback(async (author) => {
-    if (user?.role !== 'moderator') throw new Error('Chỉ moderator mới có thể bỏ chặn người gửi.')
+    if (user?.role !== 'moderator' && !data.customStreams?.some((stream) => stream.owner === user?.email)) {
+      throw new Error('Chỉ chủ livestream hoặc moderator mới có thể bỏ chặn người gửi.')
+    }
     const settings = {
       ...data.moderationSettings,
       banned: data.moderationSettings.banned.filter((entry) => (typeof entry === 'string' ? entry : entry.name) !== author),
     }
-    if (demoApiState) {
+    if (PHP_API_MODE) {
+      await unblockPhpCommentAuthor(author)
+      updateData((current) => ({ ...current, moderationSettings: settings }))
+      notify('Đã bỏ chặn người gửi.')
+      return
+    }
+    if (demoApiState && !PHP_API_MODE) {
       await sendDemoAction({ type: 'unban', name: author })
       updateData((current) => ({ ...current, moderationSettings: settings }))
     } else {
       updateData((current) => ({ ...current, moderationSettings: settings }))
     }
     notify('Đã bỏ chặn người gửi.')
-  }, [data.moderationSettings, demoApiState, notify, sendDemoAction, updateData, user])
+  }, [data.customStreams, data.moderationSettings, demoApiState, notify, sendDemoAction, updateData, user])
 
   const markNotificationsRead = useCallback(() => {
     if (!user) return
@@ -507,7 +699,8 @@ export function AppProvider({ children }) {
   }, [updateData, user])
 
   const viewData = useMemo(() => {
-    if (!demoApiState) return { ...data, streams }
+    const customStreams = data.customStreams || []
+    if (!demoApiState) return { ...data, streams: [...streams, ...customStreams] }
     const stream = {
       ...streams[0],
       ...demoApiState.stream,
@@ -521,8 +714,35 @@ export function AppProvider({ children }) {
       started: demoApiState.stream.started || 'Đang phát trực tiếp',
       featured: streams[0].featured,
     }
-    const displayStreams = streams.map((item) => item.id === '1' ? stream : item)
+    const displayStreams = [
+      ...streams.map((item) => item.id === '1' ? stream : item),
+      ...(demoApiState.lives || []),
+      ...customStreams.filter((item) => !(demoApiState.lives || []).some((live) => live.id === item.id)),
+    ]
     const remoteComments = demoApiState.comments.map((comment) => mapDemoComment(comment, data.accounts, data.moderationReasons))
+    if (PHP_API_MODE) {
+      const remoteCommentIds = new Set(remoteComments.map((comment) => comment.id))
+      const ownUnpublishedComments = data.comments.filter((comment) => (
+        comment.streamId === '1'
+        && comment.author === user?.email
+        && comment.status !== 'published'
+        && !remoteCommentIds.has(comment.id)
+      ))
+      return {
+        ...data,
+        streams: displayStreams,
+        comments: [
+          ...data.comments.filter((comment) => comment.streamId !== '1'),
+          ...remoteComments,
+          ...ownUnpublishedComments,
+        ],
+        moderationSettings: {
+          ...data.moderationSettings,
+          ai: demoApiState.settings?.ai || data.moderationSettings.ai,
+        },
+        demoStream: stream,
+      }
+    }
     const comments = [
       ...data.comments.filter((comment) => comment.streamId !== '1'),
       ...remoteComments,
@@ -559,11 +779,11 @@ export function AppProvider({ children }) {
 
   const value = useMemo(() => ({
     data: viewData, user, toast, pendingAuth, notify, startRegistration, startPasswordReset,
-    verifyOtp, login, loginModeratorDemo, logout, addComment, moderateComment,
+    verifyOtp, login, loginModeratorDemo, logout, addComment, moderateComment, retryCommentClassification,
     toggleFollow, toggleReaction, togglePinComment, saveModerationSettings,
-    blockCommentAuthor, unblockCommentAuthor, updateProfile, markNotificationsRead,
-    demoApiStatus, demoApiError, retryDemoApi,
-  }), [viewData, user, toast, pendingAuth, notify, startRegistration, startPasswordReset, verifyOtp, login, loginModeratorDemo, logout, addComment, moderateComment, toggleFollow, toggleReaction, togglePinComment, saveModerationSettings, blockCommentAuthor, unblockCommentAuthor, updateProfile, markNotificationsRead, demoApiStatus, demoApiError, retryDemoApi])
+    blockCommentAuthor, unblockCommentAuthor, createLive, updateProfile, markNotificationsRead,
+    demoApiStatus, demoApiError, retryDemoApi, phpApiMode: PHP_API_MODE,
+  }), [viewData, user, toast, pendingAuth, notify, startRegistration, startPasswordReset, verifyOtp, login, loginModeratorDemo, logout, addComment, moderateComment, retryCommentClassification, toggleFollow, toggleReaction, togglePinComment, saveModerationSettings, blockCommentAuthor, unblockCommentAuthor, createLive, updateProfile, markNotificationsRead, demoApiStatus, demoApiError, retryDemoApi])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }

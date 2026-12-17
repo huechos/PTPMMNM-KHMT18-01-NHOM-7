@@ -1,5 +1,6 @@
+// Các trang người xem livestream: khám phá, danh sách live, trang live và tạo live.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowDown, ArrowDownWideNarrow, ArrowRight, ChevronDown, CirclePlay, Compass, Eye,
   Gamepad2, Grid2X2, Heart, List, Maximize, MessageCircle, Mic2, MonitorPlay,
@@ -19,6 +20,41 @@ const iconByCategory = {
 }
 
 const formatViewers = (value) => value >= 1000 ? `${(value / 1000).toFixed(1).replace('.', ',')}K` : `${value}`
+
+export function CreateLivePage() {
+  const { createLive } = useOpenLive()
+  const navigate = useNavigate()
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [category, setCategory] = useState('Giải trí')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const stream = await createLive({ title, description, category })
+      navigate(`/live/${stream.id}`)
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <div className="page-wrap create-live-page">
+    <div className="section-heading"><div><span className="eyebrow">KÊNH CỦA BẠN</span><h1>Tạo livestream</h1></div></div>
+    <form className="create-live-form" onSubmit={submit}>
+      <label className="form-field">Tiêu đề livestream<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={100} required /></label>
+      <label className="form-field">Mô tả<textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={5} maxLength={500} required /></label>
+      <label className="form-field">Danh mục<select value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map((item) => <option value={item.name} key={item.name}>{item.name}</option>)}</select></label>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Đang tạo...' : 'Bắt đầu livestream'}</button>
+    </form>
+  </div>
+}
 
 function StreamCard({ stream, list = false }) {
   const CategoryIcon = iconByCategory[stream.category] || Sparkles
@@ -229,7 +265,9 @@ export function LivePage() {
       const comment = await addComment(stream.id, message)
       setMessage('')
       notify(comment.status === 'pending'
-        ? 'Bình luận có dấu hiệu vi phạm và đang chờ moderator duyệt.'
+        ? comment.classifierError
+          ? 'Bình luận đã lưu và đang chờ moderator duyệt do dịch vụ phân loại chưa phản hồi.'
+          : 'Bình luận có dấu hiệu vi phạm và đang chờ moderator duyệt.'
         : 'Bình luận đã được đăng ngay.')
     } catch (error) {
       notify(error.message, 'error')

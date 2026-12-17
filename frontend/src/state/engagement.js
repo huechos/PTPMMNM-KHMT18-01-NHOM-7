@@ -1,3 +1,4 @@
+// Hàm khởi tạo và cập nhật tương tác like/dislike/pin cho từng livestream.
 export function createInitialEngagement(streams) {
   return Object.fromEntries(streams.map((stream) => [stream.id, {
     likes: Math.round(stream.viewers * 1.3),

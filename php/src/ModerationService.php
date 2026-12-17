@@ -1,0 +1,428 @@
+<?php
+declare(strict_types=1);
+
+// Nghiệp vụ moderation chính: bài, bình luận, phân loại, quyết định, lịch sử và danh sách chặn.
+namespace LiveTube\Backend;
+
+use PDO;
+use PDOException;
+use Throwable;
+
+final class ModerationService
+{
+    public function __construct(
+        private readonly PDO $db,
+        private readonly Classifier $classifier,
+    ) {
+    }
+
+    public function listPosts(): array
+    {
+        return $this->db->query(
+            'SELECT id, title, body, created_at FROM posts ORDER BY created_at DESC, id DESC',
+        )->fetchAll();
+    }
+
+    public function createPost(string $title, string $body): array
+    {
+        $title = trim($title);
+        $body = trim($body);
+        if ($title === '' || Text::length($title) > 255 || $body === '' || Text::length($body) > 10000) {
+            throw new ApiException(422, 'invalid_post', 'Title and body are required and must be within the size limits.');
+        }
+
+        $statement = $this->db->prepare('INSERT INTO posts (title, body) VALUES (:title, :body)');
+        $statement->execute(['title' => $title, 'body' => $body]);
+        return $this->postById((int) $this->db->lastInsertId());
+    }
+
+    public function listPublishedComments(int $postId): array
+    {
+        $this->requirePost($postId);
+        $statement = $this->db->prepare(
+            "SELECT id, post_id, author_name, body, status, created_at
+             FROM comments WHERE post_id = :post_id AND status = 'published'
+             ORDER BY created_at, id",
+        );
+        $statement->execute(['post_id' => $postId]);
+        return $statement->fetchAll();
+    }
+
+    public function submitComment(int $postId, string $author, string $body, string $idempotencyKey): array
+    {
+        $author = trim($author);
+        $body = trim($body);
+        if ($body === '' || Text::length($body) > 5000) {
+            throw new ApiException(422, 'invalid_comment', 'Comment text is required and must not exceed 5000 characters.');
+        }
+        if (Text::length($author) > 120) {
+            throw new ApiException(422, 'invalid_author', 'Author name must not exceed 120 characters.');
+        }
+        $this->validateIdempotencyKey($idempotencyKey);
+        $this->requirePost($postId);
+        $blocked = $this->db->prepare('SELECT 1 FROM blocked_comment_authors WHERE LOWER(author_name) = LOWER(:author)');
+        $blocked->execute(['author' => $author]);
+        if ($blocked->fetchColumn() !== false) {
+            throw new ApiException(403, 'author_blocked', 'Người gửi này đã bị người kiểm duyệt chặn.');
+        }
+
+        $existing = $this->commentByKey($idempotencyKey);
+        if ($existing !== null) {
+            if ((int) $existing['post_id'] !== $postId || $existing['body'] !== $body) {
+                throw new ApiException(409, 'idempotency_conflict', 'This Idempotency-Key was already used for a different comment.');
+            }
+            return ['comment' => $existing, 'created' => false];
+        }
+
+        try {
+            $statement = $this->db->prepare(
+                "INSERT INTO comments
+                    (post_id, author_name, body, idempotency_key, status, decision_source)
+                 VALUES (:post_id, :author_name, :body, :idempotency_key, 'pending', 'classifier')",
+            );
+            $statement->execute([
+                'post_id' => $postId,
+                'author_name' => $author !== '' ? $author : null,
+                'body' => $body,
+                'idempotency_key' => $idempotencyKey,
+            ]);
+            $commentId = (int) $this->db->lastInsertId();
+        } catch (PDOException $error) {
+            $existing = $this->commentByKey($idempotencyKey);
+            if ($existing === null) {
+                throw $error;
+            }
+            if ((int) $existing['post_id'] !== $postId || $existing['body'] !== $body) {
+                throw new ApiException(409, 'idempotency_conflict', 'This Idempotency-Key was already used for a different comment.');
+            }
+            return ['comment' => $existing, 'created' => false];
+        }
+
+        $comment = $this->commentById($commentId);
+        try {
+            $classification = $this->classifier->classify($idempotencyKey, $body);
+        } catch (Throwable $error) {
+            error_log('Comment classification failed: ' . $error->getMessage());
+            $this->saveClassifierError($commentId, $error->getMessage());
+            return ['comment' => $this->commentById($commentId), 'created' => true];
+        }
+
+        $status = $this->statusForClassification($classification);
+        $statement = $this->db->prepare(
+            'UPDATE comments SET classifier_label = :label, classifier_score = :score,
+                classifier_reason = :reason, classifier_error = NULL, status = :status,
+                updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id AND status = \'pending\' AND decision_source = \'classifier\'',
+        );
+        $statement->execute([
+            'label' => $classification['label'],
+            'score' => $classification['score'],
+            'reason' => $classification['reason'],
+            'status' => $status,
+            'id' => $commentId,
+        ]);
+        return ['comment' => $this->commentById($commentId), 'created' => true];
+    }
+
+    public function listBlockedAuthors(): array
+    {
+        $statement = $this->db->query(
+            'SELECT author_name, moderator_id, reason, created_at
+             FROM blocked_comment_authors ORDER BY created_at DESC, author_name ASC',
+        );
+        return $statement->fetchAll();
+    }
+
+    public function blockAuthor(string $author, string $moderatorId, string $reason = ''): array
+    {
+        $author = trim($author);
+        $reason = trim($reason);
+        if ($author === '' || Text::length($author) > 120) {
+            throw new ApiException(422, 'invalid_author', 'Author name is required and must not exceed 120 characters.');
+        }
+        $statement = $this->db->prepare(
+            'INSERT INTO blocked_comment_authors (author_name, moderator_id, reason)
+             VALUES (:author, :moderator, NULLIF(:reason, \'\'))
+             ON DUPLICATE KEY UPDATE moderator_id = VALUES(moderator_id), reason = VALUES(reason)',
+        );
+        $statement->execute([
+            'author' => $author,
+            'moderator' => $moderatorId,
+            'reason' => $reason,
+        ]);
+        $hide = $this->db->prepare(
+            "UPDATE comments SET status = 'hidden', updated_at = CURRENT_TIMESTAMP
+             WHERE LOWER(author_name) = LOWER(:author)",
+        );
+        $hide->execute(['author' => $author]);
+
+        $find = $this->db->prepare(
+            'SELECT author_name, moderator_id, reason, created_at
+             FROM blocked_comment_authors WHERE LOWER(author_name) = LOWER(:author)',
+        );
+        $find->execute(['author' => $author]);
+        $blocked = $find->fetch();
+        if ($blocked === false) {
+            throw new \RuntimeException('Could not save blocked comment author.');
+        }
+        return $blocked;
+    }
+
+    public function unblockAuthor(string $author): array
+    {
+        $author = trim($author);
+        if ($author === '') {
+            throw new ApiException(422, 'invalid_author', 'Author name is required.');
+        }
+        $statement = $this->db->prepare(
+            'DELETE FROM blocked_comment_authors WHERE LOWER(author_name) = LOWER(:author)',
+        );
+        $statement->execute(['author' => $author]);
+        return ['author_name' => $author, 'unblocked' => $statement->rowCount() > 0];
+    }
+
+    public function retryClassification(int $commentId): array
+    {
+        $comment = $this->commentById($commentId);
+        if ($comment['status'] !== 'pending') {
+            throw new ApiException(409, 'not_pending', 'Only pending comments can be classified again.');
+        }
+
+        try {
+            $classification = $this->classifier->classify($comment['idempotency_key'], $comment['body']);
+        } catch (Throwable $error) {
+            error_log('Comment classification retry failed: ' . $error->getMessage());
+            $this->saveClassifierError($commentId, $error->getMessage());
+            return $this->commentById($commentId);
+        }
+
+        $status = $this->statusForClassification($classification);
+        $statement = $this->db->prepare(
+            'UPDATE comments SET classifier_label = :label, classifier_score = :score,
+                classifier_reason = :reason, classifier_error = NULL, status = :status,
+                updated_at = CURRENT_TIMESTAMP WHERE id = :id AND status = \'pending\'',
+        );
+        $statement->execute([
+            'label' => $classification['label'],
+            'score' => $classification['score'],
+            'reason' => $classification['reason'],
+            'status' => $status,
+            'id' => $commentId,
+        ]);
+        return $this->commentById($commentId);
+    }
+
+    public function classifierSettings(): array
+    {
+        $statement = $this->db->query(
+            'SELECT classifier_mode, sensitivity FROM moderation_settings WHERE id = 1',
+        );
+        $settings = $statement->fetch();
+        if ($settings === false) {
+            throw new \RuntimeException('Moderation classifier settings are not initialized.');
+        }
+        return $settings;
+    }
+
+    public function saveClassifierSettings(string $mode, string $sensitivity): array
+    {
+        if (!in_array($mode, ['default', 'qwen'], true)) {
+            throw new ApiException(422, 'invalid_classifier', 'Classifier mode must be default or qwen.');
+        }
+        if (!in_array($sensitivity, ['strict', 'balanced', 'lenient'], true)) {
+            throw new ApiException(422, 'invalid_sensitivity', 'Sensitivity must be strict, balanced, or lenient.');
+        }
+        $statement = $this->db->prepare(
+            'UPDATE moderation_settings SET classifier_mode = :mode, sensitivity = :sensitivity WHERE id = 1',
+        );
+        $statement->execute(['mode' => $mode, 'sensitivity' => $sensitivity]);
+        if ($statement->rowCount() === 0) {
+            $saved = $this->classifierSettings();
+            if ($saved['classifier_mode'] !== $mode || $saved['sensitivity'] !== $sensitivity) {
+                throw new \RuntimeException('Could not save classifier settings.');
+            }
+        }
+        return $this->classifierSettings();
+    }
+
+    public function listModerationComments(array $filters): array
+    {
+        $where = [];
+        $parameters = [];
+        if (isset($filters['post_id'])) {
+            $where[] = 'c.post_id = :post_id';
+            $parameters['post_id'] = $filters['post_id'];
+        }
+        if (isset($filters['status'])) {
+            if (!in_array($filters['status'], ['pending', 'published', 'hidden'], true)) {
+                throw new ApiException(422, 'invalid_status', 'Status must be pending, published, or hidden.');
+            }
+            $where[] = 'c.status = :status';
+            $parameters['status'] = $filters['status'];
+        }
+        foreach (['from' => 'c.created_at >= :from_date', 'to' => 'c.created_at <= :to_date'] as $key => $clause) {
+            if (isset($filters[$key])) {
+                $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $filters[$key]);
+                if ($date === false || $date->format('Y-m-d') !== $filters[$key]) {
+                    throw new ApiException(422, 'invalid_date', "{$key} must use the YYYY-MM-DD format.");
+                }
+                $where[] = $clause;
+                $parameters[$key === 'from' ? 'from_date' : 'to_date'] =
+                    $key === 'from' ? $date->format('Y-m-d 00:00:00') : $date->format('Y-m-d 23:59:59');
+            }
+        }
+
+        $limit = filter_var($filters['limit'] ?? 50, FILTER_VALIDATE_INT);
+        $offset = filter_var($filters['offset'] ?? 0, FILTER_VALIDATE_INT);
+        if ($limit === false || $limit < 1 || $limit > 100 || $offset === false || $offset < 0 || $offset > 10000) {
+            throw new ApiException(422, 'invalid_pagination', 'Limit must be 1-100 and offset must be 0-10000.');
+        }
+
+        $sql = 'SELECT c.id, c.post_id, p.title AS post_title, c.author_name, c.body,
+                       c.status, c.decision_source, c.classifier_label, c.classifier_score,
+                       c.classifier_reason, c.classifier_error, c.created_at, c.updated_at
+                FROM comments c JOIN posts p ON p.id = c.post_id';
+        if ($where !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $where);
+        }
+        $sql .= ' ORDER BY c.created_at DESC, c.id DESC LIMIT ' . $limit . ' OFFSET ' . $offset;
+        $statement = $this->db->prepare($sql);
+        $statement->execute($parameters);
+        return $statement->fetchAll();
+    }
+
+    public function moderate(int $commentId, string $status, string $reason, string $moderatorId): array
+    {
+        if (!in_array($status, ['published', 'hidden'], true)) {
+            throw new ApiException(422, 'invalid_decision', 'Decision must be published or hidden.');
+        }
+        $reason = trim($reason);
+        if ($reason === '' || Text::length($reason) > 1000) {
+            throw new ApiException(422, 'invalid_reason', 'A reason of 1-1000 characters is required.');
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $statement = $this->db->prepare('SELECT status FROM comments WHERE id = :id FOR UPDATE');
+            $statement->execute(['id' => $commentId]);
+            $comment = $statement->fetch();
+            if ($comment === false) {
+                throw new ApiException(404, 'comment_not_found', 'Comment was not found.');
+            }
+            $before = $comment['status'];
+            if ($before !== $status) {
+                $update = $this->db->prepare(
+                    'UPDATE comments SET status = :status, decision_source = \'moderator\',
+                        updated_at = CURRENT_TIMESTAMP WHERE id = :id',
+                );
+                $update->execute(['status' => $status, 'id' => $commentId]);
+                $history = $this->db->prepare(
+                    'INSERT INTO moderation_history
+                        (comment_id, previous_status, new_status, moderator_id, reason)
+                     VALUES (:comment_id, :previous_status, :new_status, :moderator_id, :reason)',
+                );
+                $history->execute([
+                    'comment_id' => $commentId,
+                    'previous_status' => $before,
+                    'new_status' => $status,
+                    'moderator_id' => $moderatorId,
+                    'reason' => $reason,
+                ]);
+            }
+            $this->db->commit();
+        } catch (Throwable $error) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $error;
+        }
+
+        return $this->commentById($commentId);
+    }
+
+    public function moderationHistory(int $commentId): array
+    {
+        $this->commentById($commentId);
+        $statement = $this->db->prepare(
+            'SELECT id, comment_id, previous_status, new_status, moderator_id, reason, created_at
+             FROM moderation_history WHERE comment_id = :comment_id ORDER BY created_at, id',
+        );
+        $statement->execute(['comment_id' => $commentId]);
+        return $statement->fetchAll();
+    }
+
+    private function statusForClassification(array $classification): string
+    {
+        return in_array($classification['label'], ['spam', 'offensive', 'hate'], true)
+            ? 'pending'
+            : 'published';
+    }
+
+    private function saveClassifierError(int $commentId, string $message): void
+    {
+        $statement = $this->db->prepare(
+            'UPDATE comments SET classifier_error = :error,
+                updated_at = CURRENT_TIMESTAMP WHERE id = :id AND status = \'pending\'',
+        );
+        $statement->execute([
+            'error' => Text::truncate($message !== '' ? $message : 'Classifier unavailable; comment remains pending for review.', 255),
+            'id' => $commentId,
+        ]);
+    }
+
+    private function postById(int $id): array
+    {
+        $statement = $this->db->prepare('SELECT id, title, body, created_at FROM posts WHERE id = :id');
+        $statement->execute(['id' => $id]);
+        $post = $statement->fetch();
+        if ($post === false) {
+            throw new ApiException(404, 'post_not_found', 'Post was not found.');
+        }
+        return $post;
+    }
+
+    private function requirePost(int $id): void
+    {
+        $statement = $this->db->prepare('SELECT id FROM posts WHERE id = :id');
+        $statement->execute(['id' => $id]);
+        if ($statement->fetchColumn() === false) {
+            throw new ApiException(404, 'post_not_found', 'Post was not found.');
+        }
+    }
+
+    private function commentById(int $id): array
+    {
+        $statement = $this->db->prepare(
+            'SELECT id, post_id, author_name, body, idempotency_key, status, decision_source,
+                    classifier_label, classifier_score, classifier_reason, classifier_error,
+                    created_at, updated_at
+             FROM comments WHERE id = :id',
+        );
+        $statement->execute(['id' => $id]);
+        $comment = $statement->fetch();
+        if ($comment === false) {
+            throw new ApiException(404, 'comment_not_found', 'Comment was not found.');
+        }
+        return $comment;
+    }
+
+    private function commentByKey(string $key): ?array
+    {
+        $statement = $this->db->prepare(
+            'SELECT id, post_id, author_name, body, idempotency_key, status, decision_source,
+                    classifier_label, classifier_score, classifier_reason, classifier_error,
+                    created_at, updated_at
+             FROM comments WHERE idempotency_key = :key',
+        );
+        $statement->execute(['key' => $key]);
+        $comment = $statement->fetch();
+        return $comment === false ? null : $comment;
+    }
+
+    private function validateIdempotencyKey(string $key): void
+    {
+        if (preg_match('/^[A-Za-z0-9._:-]{8,128}$/', $key) !== 1) {
+            throw new ApiException(422, 'invalid_idempotency_key', 'Idempotency-Key must be 8-128 safe characters.');
+        }
+    }
+}

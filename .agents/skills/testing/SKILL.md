@@ -7,10 +7,10 @@ description: >-
 
 # Testing and validation
 
-Choose checks that exercise the changed behavior. The current `demo/package.json`
-has a `start` script but no automated test script or third-party test
-dependencies; do not claim a test suite exists or add a framework without a
-project need.
+Choose checks that exercise the changed behavior. `demo/` has no automated test
+script; `frontend/` has Node test, lint, and Vite build scripts. The PHP module
+has dependency-free unit checks and MySQL integration checks. Do not add a test
+framework without a project need.
 
 ## Baseline checks
 
@@ -25,6 +25,11 @@ project need.
   state remains usable.
 - If the app is opened directly as HTML, check the local-storage fallback when
   that path is affected.
+- For React/Vite changes, run checks from `frontend/`: `npm test`,
+  `npm run lint`, and `npm run build`. For PHP API mode, smoke-test the Vite
+  `/php-api` proxy against a running PHP server.
+- For PHP persistence changes, run `php tests/unit.php` and the integration
+  checks from `php/` using a dedicated MySQL database ending in `_test`.
 
 ## Moderation checks
 
@@ -37,6 +42,11 @@ tests.
 The browser and server classifiers currently have implementation differences.
 Compare their actual results for the changed rule; do not assume a browser-only
 test proves server behavior or claim parity without checking both paths.
+
+The PHP API's Python-classifier contract is separate from the Node demo's rule
+classifier. The optional Qwen endpoint is a third contract: verify its three
+labels, sensitivity forwarding, and pending-review behavior through the PHP
+client/service path. Validate each through its own client/service path.
 
 Do not treat a successful settings save or an HTTP 200 page load as proof that
 classification or moderation behavior works. Report exactly which commands and

@@ -1,16 +1,16 @@
 ---
 name: feature-development
 description: >-
-  Implement and maintain LiveTube demo features across the viewer, Studio,
-  shared browser store, and Node.js server.
+  Implement and maintain LiveTube features across the Node.js demo, React/Vite
+  frontend, shared browser state, and PHP API integration.
 ---
 
 # Feature development
 
-Start by tracing the requested user flow and reading the affected files. The
-current app is plain HTML, CSS, browser JavaScript, and a dependency-free
-Node.js server; do not assume a framework or add dependencies for a localized
-change.
+Start by tracing the requested user flow and reading the affected files. This
+repository contains a plain HTML/JavaScript Node.js demo and a separate
+React/Vite frontend. Preserve the boundary between them unless the task asks to
+integrate them; avoid adding dependencies for a localized change.
 
 ## Project boundaries
 
@@ -20,7 +20,13 @@ change.
 - `demo/js/store.js` exposes the shared `LiveTube.store` API, local-storage
   fallback, and HTTP/SSE synchronization.
 - `demo/server.js` validates actions, persists state, and broadcasts updates.
-- `docs/FILTER-DESIGN.md` documents intended moderation behavior.
+- `frontend/src/state/AppContext.jsx` owns React viewer/moderation application
+  state; `phpApi.js` adapts its primary stream to PHP REST in optional PHP mode.
+- `frontend/vite.config.js` proxies `/php-api` to the PHP server and injects the
+  moderator token only on the local Vite server.
+- `php/public/index.php` routes the PHP API; `php/src/ModerationService.php`
+  owns post/comment persistence and moderation behavior.
+- `docs/moderation/FILTER-DESIGN.md` documents intended demo moderation behavior.
 
 ## Implementation checklist
 
@@ -29,6 +35,8 @@ change.
 - If an action changes shared state, handle and validate it on the server,
   persist it, advance the state version, and broadcast the updated state.
 - Preserve file-based local-storage behavior as well as the server-backed flow.
+- In React PHP mode, keep unsupported engagement/settings behavior local and
+  clearly distinguish it from state persisted by the PHP API.
 - Keep comment, settings, and stream data compatible with existing saved state.
 - Render user-controlled text as text using existing safe DOM helpers or
   `textContent`; do not introduce unsafe HTML rendering.
