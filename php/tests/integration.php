@@ -146,6 +146,72 @@ try {
     $qwenHeld = $service->submitComment($postId, 'Viewer', 'Câu cần moderator xem', 'qwen-hold-request-001');
     check($qwenHeld['comment']['status'] === 'pending', 'Offensive AI categories should remain pending for human review.');
 
+    $statisticsBefore = $service->moderationStatistics();
+    $evaluationCases = [
+        ['spam', 'spam', 'Tấn công spam thật', 'metric-spam-tp-001'],
+        ['spam', 'not_spam', 'Không spam nhưng bị gắn nhãn spam', 'metric-spam-fp-001'],
+        ['not_spam', 'spam', 'Spam bị bỏ lọt', 'metric-clean-fn-001'],
+        ['not_spam', 'not_spam', 'Bình luận hợp lệ', 'metric-clean-tn-001'],
+        ['hate', 'not_spam', 'Nhãn Qwen không thuộc bộ nhị phân', 'metric-qwen-excluded-001'],
+    ];
+    $evaluationComments = [];
+    foreach ($evaluationCases as [$predictedLabel, $groundTruthLabel, $body, $requestId]) {
+        $classifier->outcomes[] = [
+            'label' => $predictedLabel,
+            'score' => str_contains($requestId, 'qwen') ? null : 0.9,
+            'reason' => null,
+        ];
+        $result = $service->submitComment($postId, 'Evaluator', $body, $requestId);
+        $evaluationComments[] = [$result['comment'], $groundTruthLabel];
+    }
+
+    foreach ($evaluationComments as [$comment, $label]) {
+        $savedEvaluation = $service->saveEvaluation(
+            (int) $comment['id'],
+            $label,
+            'Integration test fixture',
+            'CC0-1.0',
+            'moderator-test',
+        );
+        check($savedEvaluation['source_name'] === 'Integration test fixture', 'Evaluation source should be retained.');
+        check($savedEvaluation['license'] === 'CC0-1.0', 'Evaluation license should be retained.');
+    }
+    $updatedEvaluation = $service->saveEvaluation(
+        (int) $evaluationComments[0][0]['id'],
+        'spam',
+        'Updated integration fixture',
+        'CC0-1.0',
+        'moderator-test',
+    );
+    check(
+        $updatedEvaluation['source_name'] === 'Updated integration fixture',
+        'Updating an evaluation should replace its provenance without creating a duplicate.',
+    );
+    expectApiError(
+        fn() => $service->saveEvaluation((int) $evaluationComments[0][0]['id'], 'unknown', 'fixture', 'CC0-1.0', 'moderator-test'),
+        422,
+    );
+    $statisticsAfter = $service->moderationStatistics();
+    $evaluationStats = $statisticsAfter['classifier_evaluation'];
+    check(
+        $statisticsAfter['comments_by_status']['pending'] - $statisticsBefore['comments_by_status']['pending'] === 3
+            && $statisticsAfter['comments_by_status']['published'] - $statisticsBefore['comments_by_status']['published'] === 2,
+        'Status statistics should include pending and published comments.',
+    );
+    check(
+        $evaluationStats['labeled_comments'] - $statisticsBefore['classifier_evaluation']['labeled_comments'] === 5
+            && $evaluationStats['evaluated_comments'] - $statisticsBefore['classifier_evaluation']['evaluated_comments'] === 4
+            && $evaluationStats['excluded_comments'] - $statisticsBefore['classifier_evaluation']['excluded_comments'] === 1,
+        'Statistics should include labeled binary results and separately exclude Qwen labels.',
+    );
+    check(
+        $evaluationStats['true_positive'] - $statisticsBefore['classifier_evaluation']['true_positive'] === 1
+            && $evaluationStats['false_negative'] - $statisticsBefore['classifier_evaluation']['false_negative'] === 1
+            && $evaluationStats['false_positive'] - $statisticsBefore['classifier_evaluation']['false_positive'] === 1
+            && $evaluationStats['true_negative'] - $statisticsBefore['classifier_evaluation']['true_negative'] === 1,
+        'Statistics should count each confusion-matrix outcome from ground-truth labels.',
+    );
+
     putenv('MODERATOR_API_TOKEN=integration-token');
     putenv('MODERATOR_ID=moderator-test');
     $_SERVER['HTTP_AUTHORIZATION'] = '';
@@ -157,6 +223,8 @@ try {
 } finally {
     $service->saveClassifierSettings($originalClassifierSettings['classifier_mode'], $originalClassifierSettings['sensitivity']);
     if ($postId !== null) {
+        $deleteEvaluations = $db->prepare('DELETE e FROM comment_evaluations e JOIN comments c ON c.id = e.comment_id WHERE c.post_id = :post_id');
+        $deleteEvaluations->execute(['post_id' => $postId]);
         $deleteHistory = $db->prepare('DELETE FROM moderation_history WHERE comment_id IN (SELECT id FROM comments WHERE post_id = :post_id)');
         $deleteHistory->execute(['post_id' => $postId]);
         $deleteComments = $db->prepare('DELETE FROM comments WHERE post_id = :post_id');

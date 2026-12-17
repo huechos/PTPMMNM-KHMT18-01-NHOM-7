@@ -280,8 +280,12 @@ final class ModerationService
 
         $sql = 'SELECT c.id, c.post_id, p.title AS post_title, c.author_name, c.body,
                        c.status, c.decision_source, c.classifier_label, c.classifier_score,
-                       c.classifier_reason, c.classifier_error, c.created_at, c.updated_at
-                FROM comments c JOIN posts p ON p.id = c.post_id';
+                       c.classifier_reason, c.classifier_error, e.ground_truth_label,
+                       e.source_name AS evaluation_source, e.license AS evaluation_license,
+                       c.created_at, c.updated_at
+                FROM comments c
+                JOIN posts p ON p.id = c.post_id
+                LEFT JOIN comment_evaluations e ON e.comment_id = c.id';
         if ($where !== []) {
             $sql .= ' WHERE ' . implode(' AND ', $where);
         }
@@ -289,6 +293,110 @@ final class ModerationService
         $statement = $this->db->prepare($sql);
         $statement->execute($parameters);
         return $statement->fetchAll();
+    }
+
+    public function moderationStatistics(): array
+    {
+        $statusCounts = $this->db->query(
+            "SELECT
+                COALESCE(SUM(status = 'pending'), 0) AS pending,
+                COALESCE(SUM(status = 'published'), 0) AS published,
+                COALESCE(SUM(status = 'hidden'), 0) AS hidden
+             FROM comments",
+        )->fetch();
+
+        $evaluation = $this->db->query(
+            "SELECT
+                COUNT(*) AS labeled_comments,
+                COALESCE(SUM(c.classifier_label IN ('spam', 'not_spam')), 0) AS evaluated_comments,
+                COALESCE(SUM(c.classifier_label NOT IN ('spam', 'not_spam') OR c.classifier_label IS NULL), 0) AS excluded_comments,
+                COALESCE(SUM(e.ground_truth_label = 'spam' AND c.classifier_label = 'spam'), 0) AS true_positive,
+                COALESCE(SUM(e.ground_truth_label = 'spam' AND c.classifier_label = 'not_spam'), 0) AS false_negative,
+                COALESCE(SUM(e.ground_truth_label = 'not_spam' AND c.classifier_label = 'spam'), 0) AS false_positive,
+                COALESCE(SUM(e.ground_truth_label = 'not_spam' AND c.classifier_label = 'not_spam'), 0) AS true_negative
+             FROM comment_evaluations e
+             JOIN comments c ON c.id = e.comment_id",
+        )->fetch();
+
+        $truePositive = (int) $evaluation['true_positive'];
+        $falseNegative = (int) $evaluation['false_negative'];
+        $falsePositive = (int) $evaluation['false_positive'];
+        $trueNegative = (int) $evaluation['true_negative'];
+        $evaluatedComments = (int) $evaluation['evaluated_comments'];
+
+        return [
+            'comments_by_status' => [
+                'pending' => (int) $statusCounts['pending'],
+                'published' => (int) $statusCounts['published'],
+                'hidden' => (int) $statusCounts['hidden'],
+            ],
+            'classifier_evaluation' => [
+                'labeled_comments' => (int) $evaluation['labeled_comments'],
+                'evaluated_comments' => $evaluatedComments,
+                'excluded_comments' => (int) $evaluation['excluded_comments'],
+                'true_positive' => $truePositive,
+                'false_negative' => $falseNegative,
+                'false_positive' => $falsePositive,
+                'true_negative' => $trueNegative,
+                'precision' => $truePositive + $falsePositive === 0
+                    ? null
+                    : round($truePositive / ($truePositive + $falsePositive), 4),
+                'recall' => $truePositive + $falseNegative === 0
+                    ? null
+                    : round($truePositive / ($truePositive + $falseNegative), 4),
+            ],
+        ];
+    }
+
+    public function saveEvaluation(
+        int $commentId,
+        string $label,
+        string $sourceName,
+        string $license,
+        string $annotatorId,
+    ): array {
+        if (!in_array($label, ['spam', 'not_spam'], true)) {
+            throw new ApiException(422, 'invalid_evaluation_label', 'Ground-truth label must be spam or not_spam.');
+        }
+        $sourceName = trim($sourceName);
+        $license = trim($license);
+        if ($sourceName === '' || Text::length($sourceName) > 255) {
+            throw new ApiException(422, 'invalid_evaluation_source', 'Evaluation source is required and must not exceed 255 characters.');
+        }
+        if ($license === '' || Text::length($license) > 128) {
+            throw new ApiException(422, 'invalid_evaluation_license', 'Evaluation license is required and must not exceed 128 characters.');
+        }
+        if ($annotatorId === '' || Text::length($annotatorId) > 128) {
+            throw new \RuntimeException('Configured moderator ID must not exceed 128 characters.');
+        }
+        $this->commentById($commentId);
+
+        $statement = $this->db->prepare(
+            'INSERT INTO comment_evaluations
+                (comment_id, ground_truth_label, source_name, license, annotator_id)
+             VALUES (:comment_id, :label, :source_name, :license, :annotator_id)
+             ON DUPLICATE KEY UPDATE ground_truth_label = VALUES(ground_truth_label),
+                source_name = VALUES(source_name), license = VALUES(license),
+                annotator_id = VALUES(annotator_id), updated_at = CURRENT_TIMESTAMP',
+        );
+        $statement->execute([
+            'comment_id' => $commentId,
+            'label' => $label,
+            'source_name' => $sourceName,
+            'license' => $license,
+            'annotator_id' => $annotatorId,
+        ]);
+
+        $saved = $this->db->prepare(
+            'SELECT comment_id, ground_truth_label, source_name, license, annotator_id, created_at, updated_at
+             FROM comment_evaluations WHERE comment_id = :comment_id',
+        );
+        $saved->execute(['comment_id' => $commentId]);
+        $evaluation = $saved->fetch();
+        if ($evaluation === false) {
+            throw new \RuntimeException('Could not save comment evaluation.');
+        }
+        return $evaluation;
     }
 
     public function moderate(int $commentId, string $status, string $reason, string $moderatorId): array

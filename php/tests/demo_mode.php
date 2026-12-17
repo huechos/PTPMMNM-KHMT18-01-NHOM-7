@@ -64,6 +64,47 @@ try {
     assertDemo($qwen['comment']['classifier_label'] === 'hate', 'Qwen label should be persisted.');
     assertDemo($classifier->options[0]['sensitivity'] === 'strict', 'Qwen sensitivity should be forwarded.');
 
+    $evaluation = $api->saveEvaluation(
+        (int) $spam['comment']['id'],
+        'not_spam',
+        'Demo test fixture',
+        'CC0-1.0',
+        'demo-moderator',
+    );
+    assertDemo($evaluation['annotator_id'] === 'demo-moderator', 'Evaluation should retain the moderator identity.');
+    $evaluation = $api->saveEvaluation(
+        (int) $spam['comment']['id'],
+        'spam',
+        'Updated demo fixture',
+        'CC BY 4.0',
+        'demo-moderator',
+    );
+    assertDemo($evaluation['ground_truth_label'] === 'spam', 'Evaluation should be replaceable by comment.');
+    $evaluatedComment = $api->listModerationComments(['post_id' => '1']);
+    $evaluatedComment = array_values(array_filter($evaluatedComment, static fn(array $comment): bool =>
+        $comment['id'] === $spam['comment']['id']))[0];
+    assertDemo(
+        $evaluatedComment['ground_truth_label'] === 'spam'
+            && $evaluatedComment['evaluation_license'] === 'CC BY 4.0',
+        'Moderation queue should expose saved evaluation provenance.',
+    );
+    $statistics = $api->moderationStatistics();
+    assertDemo(
+        $statistics['comments_by_status'] === ['pending' => 4, 'published' => 2, 'hidden' => 1],
+        'Statistics should report all virtual comments by current status.',
+    );
+    assertDemo(
+        $statistics['classifier_evaluation']['true_positive'] === 1
+            && $statistics['classifier_evaluation']['excluded_comments'] === 0,
+        'Statistics should compare virtual classifier output with ground truth.',
+    );
+    try {
+        $api->saveEvaluation((int) $spam['comment']['id'], 'unknown', 'Fixture', 'CC0-1.0', 'demo-moderator');
+        throw new RuntimeException('Invalid evaluation labels should be rejected.');
+    } catch (ApiException $error) {
+        assertDemo($error->status === 422, 'Invalid evaluation labels should return 422.');
+    }
+
     $moderated = $api->moderate((int) $spam['comment']['id'], 'published', 'Đã rà soát nội dung.', 'demo-moderator');
     assertDemo($moderated['status'] === 'published', 'Moderator decision should update virtual state.');
     $history = $api->moderationHistory((int) $spam['comment']['id']);
@@ -89,6 +130,7 @@ try {
 
     $api->reset();
     assertDemo(count($api->listModerationComments(['post_id' => '1'])) === 5, 'Reset should restore the virtual sample data.');
+    assertDemo($api->moderationStatistics()['classifier_evaluation']['labeled_comments'] === 0, 'Reset should clear virtual evaluation labels.');
     fwrite(STDOUT, "PHP file-backed demo checks passed.\n");
 } finally {
     if (is_file($path) && !unlink($path)) {

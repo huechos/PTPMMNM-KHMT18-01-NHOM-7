@@ -53,9 +53,29 @@ function mapComment(comment) {
     reason: String(comment.classifier_reason || comment.classifier_error || ''),
     classifierLabel: comment.classifier_label || null,
     classifierError: Boolean(comment.classifier_error),
+    groundTruthLabel: comment.ground_truth_label || null,
+    evaluationSource: comment.evaluation_source || null,
+    evaluationLicense: comment.evaluation_license || null,
     ts: timestamp,
     color: '#6974d8',
   }
+}
+
+function validateModerationStatistics(value) {
+  const statuses = value?.comments_by_status
+  const evaluation = value?.classifier_evaluation
+  const countFields = [
+    'labeled_comments', 'evaluated_comments', 'excluded_comments',
+    'true_positive', 'false_negative', 'false_positive', 'true_negative',
+  ]
+  if (!statuses || !evaluation
+    || !['pending', 'published', 'hidden'].every((key) => Number.isSafeInteger(statuses[key]) && statuses[key] >= 0)
+    || !countFields.every((key) => Number.isSafeInteger(evaluation[key]) && evaluation[key] >= 0)
+    || !['precision', 'recall'].every((key) => evaluation[key] === null
+      || (typeof evaluation[key] === 'number' && evaluation[key] >= 0 && evaluation[key] <= 1))) {
+    throw new Error('PHP API trả về thống kê kiểm duyệt không hợp lệ.')
+  }
+  return value
 }
 
 export function mapPhpCommentToDemo(comment) {
@@ -81,8 +101,13 @@ export async function fetchPhpState({ moderator = false, version = 1 } = {}) {
   const comments = commentResults.flat()
 
   const moderationSettings = createDefaultModerationSettings()
+  let moderationStatistics = null
   if (moderator) {
-    const settingsResult = await requestJson('/moderation/settings')
+    const [settingsResult, blockedResult, statisticsResult] = await Promise.all([
+      requestJson('/moderation/settings'),
+      requestJson('/moderation/blocked-users'),
+      requestJson('/moderation/statistics'),
+    ])
     if (!['default', 'qwen'].includes(settingsResult?.data?.classifier_mode)
       || !['strict', 'balanced', 'lenient'].includes(settingsResult?.data?.sensitivity)) {
       throw new Error('PHP API trả về cấu hình AI không hợp lệ.')
@@ -91,7 +116,6 @@ export async function fetchPhpState({ moderator = false, version = 1 } = {}) {
       enabled: settingsResult.data.classifier_mode === 'qwen',
       sensitivity: settingsResult.data.sensitivity,
     }
-    const blockedResult = await requestJson('/moderation/blocked-users')
     if (!Array.isArray(blockedResult?.data)) {
       throw new Error('PHP API trả về danh sách người bị chặn không hợp lệ.')
     }
@@ -99,6 +123,7 @@ export async function fetchPhpState({ moderator = false, version = 1 } = {}) {
       name: String(entry.author_name || ''),
       at: Date.parse(`${String(entry.created_at).replace(' ', 'T')}Z`) || Date.now(),
     })).filter((entry) => entry.name)
+    moderationStatistics = validateModerationStatistics(statisticsResult?.data)
   }
 
   const stream = streams[0]
@@ -142,6 +167,7 @@ export async function fetchPhpState({ moderator = false, version = 1 } = {}) {
       postId: String(post.id),
     },
     settings: moderationSettings,
+    moderationStatistics,
   }
 }
 
@@ -244,6 +270,25 @@ export async function savePhpClassifierSettings({ enabled, sensitivity }) {
     enabled: result.data.classifier_mode === 'qwen',
     sensitivity: result.data.sensitivity,
   }
+}
+
+export async function savePhpCommentEvaluation(commentId, { label, sourceName, license }) {
+  if (!['spam', 'not_spam'].includes(label)) {
+    throw new Error('Nhãn dữ liệu chuẩn phải là spam hoặc not_spam.')
+  }
+  const result = await requestJson(`/moderation/comments/${encodeURIComponent(commentId)}/evaluation`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ground_truth_label: label,
+      source_name: sourceName,
+      license,
+    }),
+  })
+  if (!result?.data || result.data.ground_truth_label !== label) {
+    throw new Error('PHP API không xác nhận đã lưu nhãn dữ liệu chuẩn.')
+  }
+  return result.data
 }
 
 export async function blockPhpCommentAuthor(author, reason = '') {

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import {
   Ban, Check, ChevronDown, CircleAlert, Clock3, Eye, EyeOff, ExternalLink,
   Filter, LayoutDashboard, Link2, MessageSquareText, Pin, RotateCcw,
-  Search, ShieldCheck, SlidersHorizontal, Sparkles, Users, X,
+  Search, ShieldCheck, SlidersHorizontal, Sparkles, Tag, Users, X,
 } from 'lucide-react'
 import { createDefaultModerationSettings } from '../state/commentModeration'
 import { startLocalQwenRuntime, stopLocalQwenRuntime } from '../state/phpApi'
@@ -162,8 +162,8 @@ function FilterSettingsPanel({ value, onSave, onUnblock, phpApiMode = false, php
 
 export function ModerationPage() {
   const {
-    data, user, moderateComment, retryCommentClassification, togglePinComment, blockCommentAuthor,
-    unblockCommentAuthor, saveModerationSettings, notify,
+    data, user, moderateComment, retryCommentClassification, saveCommentEvaluation,
+    togglePinComment, blockCommentAuthor, unblockCommentAuthor, saveModerationSettings, notify,
     demoApiStatus, demoApiError, retryDemoApi, phpApiMode,
   } = useOpenLive()
   const [query, setQuery] = useState('')
@@ -178,6 +178,10 @@ export function ModerationPage() {
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [decisionBusy, setDecisionBusy] = useState(false)
+  const [evaluationBusy, setEvaluationBusy] = useState(false)
+  const [evaluationLabel, setEvaluationLabel] = useState('not_spam')
+  const [evaluationSource, setEvaluationSource] = useState('')
+  const [evaluationLicense, setEvaluationLicense] = useState('')
   const [retryBusyId, setRetryBusyId] = useState(null)
   const [filterNow] = useState(() => Date.now())
 
@@ -190,12 +194,18 @@ export function ModerationPage() {
     [data.comments, ownedStreamIds],
   )
 
-  const counts = useMemo(() => ({
+  const localCounts = useMemo(() => ({
     total: scopedComments.length,
     pending: scopedComments.filter((item) => item.status === 'pending').length,
     published: scopedComments.filter((item) => item.status === 'published').length,
     hidden: scopedComments.filter((item) => item.status === 'hidden').length,
   }), [scopedComments])
+  const counts = phpApiMode && data.moderationStatistics
+    ? {
+      ...data.moderationStatistics.comments_by_status,
+      total: Object.values(data.moderationStatistics.comments_by_status).reduce((sum, count) => sum + count, 0),
+    }
+    : localCounts
 
   const filtered = useMemo(() => scopedComments.filter((comment) => {
     if (status !== 'all' && comment.status !== status) return false
@@ -238,6 +248,35 @@ export function ModerationPage() {
       setError(failure.message)
     } finally {
       setDecisionBusy(false)
+    }
+  }
+
+  const openEvaluation = (comment) => {
+    setSelected(comment)
+    setDecision('evaluate')
+    setEvaluationLabel(comment.groundTruthLabel || 'not_spam')
+    setEvaluationSource(comment.evaluationSource || '')
+    setEvaluationLicense(comment.evaluationLicense || '')
+    setError('')
+  }
+
+  const confirmEvaluation = async (event) => {
+    event.preventDefault()
+    if (evaluationBusy) return
+    setEvaluationBusy(true)
+    setError('')
+    try {
+      await saveCommentEvaluation(selected.id, {
+        label: evaluationLabel,
+        sourceName: evaluationSource,
+        license: evaluationLicense,
+      })
+      setSelected(null)
+      notify('Đã lưu nhãn đánh giá; thống kê sẽ cập nhật sau lần đồng bộ kế tiếp.')
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setEvaluationBusy(false)
     }
   }
 
@@ -296,6 +335,19 @@ export function ModerationPage() {
       <article><span className="stat-icon stat-red"><EyeOff size={18} /></span><span>Đã ẩn</span><strong>{counts.hidden}</strong><small>đang ẩn với người xem</small></article>
     </div>
 
+    {phpApiMode && data.moderationStatistics && <section className="moderation-card classifier-evaluation">
+      <div className="moderation-card-heading"><div><span className="eyebrow">ĐÁNH GIÁ TRÊN NHÃN CHUẨN</span><h2>Chất lượng phân loại spam</h2></div><span className="pending-count">{data.moderationStatistics.classifier_evaluation.evaluated_comments} mẫu được tính</span></div>
+      <div className="evaluation-metrics">
+        <div><span>Spam phát hiện đúng (TP)</span><strong>{data.moderationStatistics.classifier_evaluation.true_positive}</strong></div>
+        <div><span>Spam bỏ lọt (FN)</span><strong>{data.moderationStatistics.classifier_evaluation.false_negative}</strong></div>
+        <div><span>Nội dung lành bị gắn spam (FP)</span><strong>{data.moderationStatistics.classifier_evaluation.false_positive}</strong></div>
+        <div><span>Nội dung lành nhận đúng (TN)</span><strong>{data.moderationStatistics.classifier_evaluation.true_negative}</strong></div>
+        <div><span>Precision</span><strong>{data.moderationStatistics.classifier_evaluation.precision === null ? '—' : `${(data.moderationStatistics.classifier_evaluation.precision * 100).toFixed(1)}%`}</strong></div>
+        <div><span>Recall</span><strong>{data.moderationStatistics.classifier_evaluation.recall === null ? '—' : `${(data.moderationStatistics.classifier_evaluation.recall * 100).toFixed(1)}%`}</strong></div>
+      </div>
+      <p className="evaluation-note">Đã gán nhãn: {data.moderationStatistics.classifier_evaluation.labeled_comments}; không tính được với nhãn Qwen/chưa phân loại: {data.moderationStatistics.classifier_evaluation.excluded_comments}. Gán nhãn trong từng bình luận để cập nhật chỉ số.</p>
+    </section>}
+
     <section className="moderation-card">
       <div className="moderation-card-heading"><div><span className="eyebrow">DANH SÁCH CÔNG VIỆC</span><h2>Bình luận cần xử lý</h2></div><span className="pending-count">{counts.pending} đang chờ</span></div>
       <div className="moderation-filters" id="moderation-filters">
@@ -324,9 +376,11 @@ export function ModerationPage() {
               <p>{comment.content}</p>
               <span className="moderation-stream"><span className="live-dot" /> {stream?.title || 'Livestream không xác định'}</span>
               {comment.reason && <small className="decision-reason">{comment.classifierError ? 'Lỗi phân loại: ' : phpApiMode && (['spam', 'ai'].includes(comment.flag) || comment.classifierLabel) ? 'Lý do phân loại: ' : 'Lý do xử lý: '}{comment.reason}</small>}
+              {comment.groundTruthLabel && <small className="evaluation-label">Nhãn chuẩn: {comment.groundTruthLabel === 'spam' ? 'Spam' : 'Không spam'} · {comment.evaluationSource} ({comment.evaluationLicense})</small>}
             </div>
             <div className="moderation-actions">
               <button type="button" className="icon-button" title="Xem nội dung gốc" aria-label="Xem nội dung gốc" onClick={() => { setSelected(comment); setDecision('view') }}><Eye size={17} /></button>
+              {phpApiMode && user?.role === 'moderator' && <button type="button" className="icon-button" title={comment.groundTruthLabel ? 'Sửa nhãn dữ liệu chuẩn' : 'Gán nhãn dữ liệu chuẩn'} aria-label={comment.groundTruthLabel ? 'Sửa nhãn dữ liệu chuẩn' : 'Gán nhãn dữ liệu chuẩn'} onClick={() => openEvaluation(comment)}><Tag size={17} /></button>}
               {comment.status === 'published' && <button type="button" className={`icon-button ${pinned ? 'approve-action' : ''}`} title={pinned ? 'Bỏ ghim bình luận' : 'Ghim bình luận'} aria-label={pinned ? 'Bỏ ghim bình luận' : 'Ghim bình luận'} onClick={async () => {
                 try {
                   notify(await togglePinComment(comment.streamId, comment.id) ? 'Đã ghim bình luận trong livestream.' : 'Đã bỏ ghim bình luận.')
@@ -365,10 +419,19 @@ export function ModerationPage() {
     {selected && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null) }}>
       <section className="decision-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" onKeyDown={(event) => { if (event.key === 'Escape') setSelected(null) }}>
         <button className="modal-close icon-button" type="button" aria-label="Đóng" autoFocus={decision === 'view'} onClick={() => setSelected(null)}><X size={18} /></button>
-        <span className="eyebrow">{decision === 'view' ? 'NỘI DUNG GỐC' : 'XÁC NHẬN QUYẾT ĐỊNH'}</span>
-        <h2 id="modal-title">{decision === 'view' ? 'Chi tiết bình luận' : decision === 'published' ? phpApiMode && selected?.status === 'hidden' ? 'Khôi phục và cho đăng bình luận?' : 'Cho đăng bình luận?' : decision === 'hidden' ? 'Ẩn bình luận?' : 'Khôi phục bình luận?'}</h2>
+        <span className="eyebrow">{decision === 'view' ? 'NỘI DUNG GỐC' : decision === 'evaluate' ? 'ĐÁNH GIÁ DỮ LIỆU' : 'XÁC NHẬN QUYẾT ĐỊNH'}</span>
+        <h2 id="modal-title">{decision === 'view' ? 'Chi tiết bình luận' : decision === 'evaluate' ? 'Gán nhãn dữ liệu chuẩn' : decision === 'published' ? phpApiMode && selected?.status === 'hidden' ? 'Khôi phục và cho đăng bình luận?' : 'Cho đăng bình luận?' : decision === 'hidden' ? 'Ẩn bình luận?' : 'Khôi phục bình luận?'}</h2>
         <div className="original-comment"><p>{selected.content}</p><small>{selected.authorName || 'Người xem'} · {selected.author} · {formatTime(selected.createdAt)}</small><span>{data.streams.find((stream) => stream.id === selected.streamId)?.title || 'Livestream'}</span><span className={`moderation-status status-${selected.status}`}>{statusNames[selected.status]}</span></div>
-        {decision === 'view' ? <button className="button button-secondary modal-done" type="button" onClick={() => setSelected(null)}>Đóng</button> : <form onSubmit={confirmDecision}>
+        {decision === 'view' ? <button className="button button-secondary modal-done" type="button" onClick={() => setSelected(null)}>Đóng</button> : decision === 'evaluate' ? <form onSubmit={confirmEvaluation}>
+          <label htmlFor="evaluation-label">Nhãn chuẩn <span>(theo nội dung, không theo quyết định duyệt)</span></label>
+          <select id="evaluation-label" value={evaluationLabel} onChange={(event) => setEvaluationLabel(event.target.value)}><option value="spam">Spam</option><option value="not_spam">Không spam</option></select>
+          <label htmlFor="evaluation-source">Nguồn dữ liệu <span>(bắt buộc)</span></label>
+          <input id="evaluation-source" value={evaluationSource} onChange={(event) => setEvaluationSource(event.target.value)} maxLength={255} required placeholder="Ví dụ: nhóm tự gán nhãn, tên bộ dữ liệu" />
+          <label htmlFor="evaluation-license">Giấy phép/quyền sử dụng <span>(bắt buộc)</span></label>
+          <input id="evaluation-license" value={evaluationLicense} onChange={(event) => setEvaluationLicense(event.target.value)} maxLength={128} required placeholder="Ví dụ: CC BY 4.0 hoặc nội dung do nhóm thu thập" />
+          {error && <p className="form-error" role="alert"><CircleAlert size={15} /> {error}</p>}
+          <div className="modal-actions"><button className="button button-secondary" type="button" disabled={evaluationBusy} onClick={() => setSelected(null)}>Hủy</button><button className="button button-primary" type="submit" disabled={evaluationBusy}>{evaluationBusy ? 'Đang lưu…' : 'Lưu nhãn'}</button></div>
+        </form> : <form onSubmit={confirmDecision}>
           <label htmlFor="decision-reason">Lý do xử lý <span>(bắt buộc)</span></label>
           <textarea id="decision-reason" autoFocus value={reason} onChange={(event) => setReason(event.target.value)} rows="3" maxLength="300" required placeholder="Ghi lý do để lưu vào lịch sử..." />
           {error && <p className="form-error" role="alert"><CircleAlert size={15} /> {error}</p>}

@@ -9,7 +9,7 @@ import {
 } from './demoApi'
 import {
   blockPhpCommentAuthor, connectToPhpApi, createPhpLive, endPhpLive, mapPhpCommentToDemo, retryPhpCommentClassification,
-  savePhpClassifierSettings, setPhpCommentStatus, submitPhpComment,
+  savePhpClassifierSettings, savePhpCommentEvaluation, setPhpCommentStatus, submitPhpComment,
   unblockPhpCommentAuthor,
 } from './phpApi'
 
@@ -445,6 +445,16 @@ export function AppProvider({ children }) {
     return comment
   }, [data.accounts, data.moderationReasons, notify, user])
 
+  const saveCommentEvaluation = useCallback(async (id, evaluation) => {
+    if (!PHP_API_MODE || user?.role !== 'moderator') {
+      throw new Error('Chỉ moderator đã xác thực trên PHP API mới có thể gán nhãn dữ liệu chuẩn.')
+    }
+    if (demoApiStatus !== 'connected') {
+      throw new Error(demoApiError || 'Kết nối PHP API trước khi lưu nhãn dữ liệu chuẩn.')
+    }
+    return savePhpCommentEvaluation(id, evaluation)
+  }, [demoApiError, demoApiStatus, user])
+
   const toggleReaction = useCallback(async (streamId, reaction) => {
     if (!user) throw new Error('Vui lòng đăng nhập để tương tác.')
     if (PHP_API_MODE) {
@@ -768,6 +778,7 @@ export function AppProvider({ children }) {
           ...data.moderationSettings,
           ai: demoApiState.settings?.ai || data.moderationSettings.ai,
         },
+        moderationStatistics: demoApiState.moderationStatistics || null,
         demoStream: stream,
       }
     }
@@ -808,10 +819,10 @@ export function AppProvider({ children }) {
   const value = useMemo(() => ({
     data: viewData, user, toast, pendingAuth, notify, startRegistration, startPasswordReset,
     verifyOtp, login, loginModeratorDemo, logout, addComment, moderateComment, retryCommentClassification,
-    toggleFollow, toggleReaction, togglePinComment, saveModerationSettings,
+    toggleFollow, toggleReaction, togglePinComment, saveModerationSettings, saveCommentEvaluation,
     blockCommentAuthor, unblockCommentAuthor, createLive, endLive, updateProfile, markNotificationsRead,
     demoApiStatus, demoApiError, retryDemoApi, phpApiMode: PHP_API_MODE,
-  }), [viewData, user, toast, pendingAuth, notify, startRegistration, startPasswordReset, verifyOtp, login, loginModeratorDemo, logout, addComment, moderateComment, retryCommentClassification, toggleFollow, toggleReaction, togglePinComment, saveModerationSettings, blockCommentAuthor, unblockCommentAuthor, createLive, endLive, updateProfile, markNotificationsRead, demoApiStatus, demoApiError, retryDemoApi])
+  }), [viewData, user, toast, pendingAuth, notify, startRegistration, startPasswordReset, verifyOtp, login, loginModeratorDemo, logout, addComment, moderateComment, retryCommentClassification, toggleFollow, toggleReaction, togglePinComment, saveModerationSettings, saveCommentEvaluation, blockCommentAuthor, unblockCommentAuthor, createLive, endLive, updateProfile, markNotificationsRead, demoApiStatus, demoApiError, retryDemoApi])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }

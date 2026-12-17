@@ -45,6 +45,18 @@ CREATE TABLE IF NOT EXISTS moderation_settings (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS comment_evaluations (
+    comment_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+    ground_truth_label ENUM('spam', 'not_spam') NOT NULL,
+    source_name VARCHAR(255) NOT NULL,
+    license VARCHAR(128) NOT NULL,
+    annotator_id VARCHAR(128) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_evaluations_label (ground_truth_label),
+    CONSTRAINT fk_evaluations_comment FOREIGN KEY (comment_id) REFERENCES comments (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 INSERT IGNORE INTO moderation_settings (id, classifier_mode, sensitivity)
 VALUES (1, 'default', 'balanced');
 

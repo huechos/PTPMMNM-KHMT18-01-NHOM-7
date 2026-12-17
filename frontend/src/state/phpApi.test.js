@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   blockPhpCommentAuthor, unblockPhpCommentAuthor,
-  fetchPhpState, retryPhpCommentClassification, savePhpClassifierSettings,
+  fetchPhpState, retryPhpCommentClassification, savePhpClassifierSettings, savePhpCommentEvaluation,
   startLocalQwenRuntime, stopLocalQwenRuntime,
   setPhpCommentStatus, submitPhpComment,
 } from './phpApi.js'
@@ -63,15 +63,72 @@ test('moderator mode reads the protected queue for the selected PHP post', async
       created_at: '2026-12-17 00:00:00',
     }] })
     if (path === '/php-api/v1/moderation/blocked-users') return jsonResponse({ data: [] })
+    if (path === '/php-api/v1/moderation/statistics') return jsonResponse({ data: {
+      comments_by_status: { pending: 1, published: 2, hidden: 0 },
+      classifier_evaluation: {
+        labeled_comments: 0,
+        evaluated_comments: 0,
+        excluded_comments: 0,
+        true_positive: 0,
+        false_negative: 0,
+        false_positive: 0,
+        true_negative: 0,
+        precision: null,
+        recall: null,
+      },
+    } })
     return jsonResponse({ data: { classifier_mode: 'qwen', sensitivity: 'strict' } })
   }
 
   try {
     const state = await fetchPhpState({ moderator: true })
     assert.equal(paths[1], '/php-api/v1/moderation/comments?post_id=4&limit=100')
-    assert.equal(paths[2], '/php-api/v1/moderation/settings')
+    assert.deepEqual(new Set(paths.slice(2)), new Set([
+      '/php-api/v1/moderation/settings',
+      '/php-api/v1/moderation/blocked-users',
+      '/php-api/v1/moderation/statistics',
+    ]))
     assert.deepEqual(state.settings.ai, { enabled: true, sensitivity: 'strict' })
     assert.equal(state.comments[0].flag, 'ai')
+    assert.deepEqual(state.moderationStatistics.comments_by_status, { pending: 1, published: 2, hidden: 0 })
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('saves moderator-provided ground-truth labels with source and license', async () => {
+  const originalFetch = globalThis.fetch
+  let request
+  globalThis.fetch = async (path, options) => {
+    request = { path, options }
+    return jsonResponse({ data: {
+      comment_id: 7,
+      ground_truth_label: 'spam',
+      source_name: 'Reviewed fixture',
+      license: 'CC BY 4.0',
+      annotator_id: 'moderator',
+    } })
+  }
+
+  try {
+    const saved = await savePhpCommentEvaluation(7, {
+      label: 'spam',
+      sourceName: 'Reviewed fixture',
+      license: 'CC BY 4.0',
+    })
+    assert.equal(request.path, '/php-api/v1/moderation/comments/7/evaluation')
+    assert.equal(request.options.method, 'PUT')
+    assert.deepEqual(JSON.parse(request.options.body), {
+      ground_truth_label: 'spam',
+      source_name: 'Reviewed fixture',
+      license: 'CC BY 4.0',
+    })
+    assert.equal(saved.ground_truth_label, 'spam')
+    await assert.rejects(savePhpCommentEvaluation(7, {
+      label: 'unknown',
+      sourceName: 'Reviewed fixture',
+      license: 'CC BY 4.0',
+    }), /Nhãn dữ liệu chuẩn/)
   } finally {
     globalThis.fetch = originalFetch
   }

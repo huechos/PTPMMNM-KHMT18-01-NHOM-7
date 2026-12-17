@@ -72,6 +72,10 @@ final class DemoFileApi
             }
             Http::respond(200, ['data' => $this->listModerationComments($filters)]);
         }
+        if ($path === '/api/v1/moderation/statistics' && $method === 'GET') {
+            Http::authorizeModerator();
+            Http::respond(200, ['data' => $this->moderationStatistics()]);
+        }
         if ($path === '/api/v1/moderation/settings' && $method === 'GET') {
             Http::authorizeModerator();
             Http::respond(200, ['data' => $this->classifierSettings()]);
@@ -82,6 +86,18 @@ final class DemoFileApi
             Http::respond(200, ['data' => $this->saveClassifierSettings(
                 Http::stringField($body, 'classifier'),
                 Http::stringField($body, 'sensitivity'),
+            )]);
+        }
+        if (preg_match('#^/api/v1/moderation/comments/([1-9][0-9]*)/evaluation$#', $path, $matches) === 1
+            && $method === 'PUT') {
+            $moderatorId = Http::authorizeModerator();
+            $body = Http::jsonBody();
+            Http::respond(200, ['data' => $this->saveEvaluation(
+                (int) $matches[1],
+                Http::stringField($body, 'ground_truth_label'),
+                Http::stringField($body, 'source_name'),
+                Http::stringField($body, 'license'),
+                $moderatorId,
             )]);
         }
         if ($path === '/api/v1/moderation/blocked-users' && $method === 'GET') {
@@ -381,8 +397,123 @@ final class DemoFileApi
             }));
             usort($comments, static fn(array $left, array $right): int =>
                 [$right['created_at'], $right['id']] <=> [$left['created_at'], $left['id']]);
-            return array_slice($comments, $offset, $limit);
+            $evaluations = [];
+            foreach ($state['evaluations'] as $evaluation) {
+                $evaluations[$evaluation['comment_id']] = $evaluation;
+            }
+            return array_map(static function (array $comment) use ($evaluations): array {
+                $evaluation = $evaluations[$comment['id']] ?? null;
+                return array_merge($comment, [
+                    'ground_truth_label' => $evaluation['ground_truth_label'] ?? null,
+                    'evaluation_source' => $evaluation['source_name'] ?? null,
+                    'evaluation_license' => $evaluation['license'] ?? null,
+                ]);
+            }, array_slice($comments, $offset, $limit));
         }, false);
+    }
+
+    public function moderationStatistics(): array
+    {
+        return $this->withState(static function (array &$state): array {
+            $statusCounts = ['pending' => 0, 'published' => 0, 'hidden' => 0];
+            foreach ($state['comments'] as $comment) {
+                $statusCounts[$comment['status']]++;
+            }
+
+            $counts = [
+                'labeled_comments' => 0,
+                'evaluated_comments' => 0,
+                'excluded_comments' => 0,
+                'true_positive' => 0,
+                'false_negative' => 0,
+                'false_positive' => 0,
+                'true_negative' => 0,
+            ];
+            foreach ($state['evaluations'] as $evaluation) {
+                $counts['labeled_comments']++;
+                $commentIndex = self::commentIndex($state, $evaluation['comment_id']);
+                $prediction = $state['comments'][$commentIndex]['classifier_label'];
+                if (!in_array($prediction, ['spam', 'not_spam'], true)) {
+                    $counts['excluded_comments']++;
+                    continue;
+                }
+                $counts['evaluated_comments']++;
+                if ($evaluation['ground_truth_label'] === 'spam' && $prediction === 'spam') {
+                    $counts['true_positive']++;
+                } elseif ($evaluation['ground_truth_label'] === 'spam') {
+                    $counts['false_negative']++;
+                } elseif ($prediction === 'spam') {
+                    $counts['false_positive']++;
+                } else {
+                    $counts['true_negative']++;
+                }
+            }
+
+            $precisionDenominator = $counts['true_positive'] + $counts['false_positive'];
+            $recallDenominator = $counts['true_positive'] + $counts['false_negative'];
+            return [
+                'comments_by_status' => $statusCounts,
+                'classifier_evaluation' => $counts + [
+                    'precision' => $precisionDenominator === 0
+                        ? null
+                        : round($counts['true_positive'] / $precisionDenominator, 4),
+                    'recall' => $recallDenominator === 0
+                        ? null
+                        : round($counts['true_positive'] / $recallDenominator, 4),
+                ],
+            ];
+        }, false);
+    }
+
+    public function saveEvaluation(
+        int $commentId,
+        string $label,
+        string $sourceName,
+        string $license,
+        string $annotatorId,
+    ): array {
+        if (!in_array($label, ['spam', 'not_spam'], true)) {
+            throw new ApiException(422, 'invalid_evaluation_label', 'Ground-truth label must be spam or not_spam.');
+        }
+        $sourceName = trim($sourceName);
+        $license = trim($license);
+        if ($sourceName === '' || Text::length($sourceName) > 255) {
+            throw new ApiException(422, 'invalid_evaluation_source', 'Evaluation source is required and must not exceed 255 characters.');
+        }
+        if ($license === '' || Text::length($license) > 128) {
+            throw new ApiException(422, 'invalid_evaluation_license', 'Evaluation license is required and must not exceed 128 characters.');
+        }
+        if ($annotatorId === '' || Text::length($annotatorId) > 128) {
+            throw new \RuntimeException('Configured moderator ID must not exceed 128 characters.');
+        }
+
+        return $this->withState(static function (array &$state) use (
+            $commentId,
+            $label,
+            $sourceName,
+            $license,
+            $annotatorId,
+        ): array {
+            self::commentIndex($state, $commentId);
+            $evaluation = [
+                'comment_id' => $commentId,
+                'ground_truth_label' => $label,
+                'source_name' => $sourceName,
+                'license' => $license,
+                'annotator_id' => $annotatorId,
+                'updated_at' => gmdate('Y-m-d H:i:s'),
+            ];
+            foreach ($state['evaluations'] as $index => $existing) {
+                if ($existing['comment_id'] === $commentId) {
+                    $evaluation['created_at'] = $existing['created_at'];
+                    $state['evaluations'][$index] = $evaluation;
+                    return $evaluation;
+                }
+            }
+            $evaluation['created_at'] = $evaluation['updated_at'];
+            $state['evaluations'][] = $evaluation;
+            return $evaluation;
+        });
     }
 
     public function classifierSettings(): array
@@ -559,6 +690,9 @@ final class DemoFileApi
                 if (!isset($state['blocked_users']) || !is_array($state['blocked_users'])) {
                     $state['blocked_users'] = [];
                 }
+                if (!isset($state['evaluations']) || !is_array($state['evaluations'])) {
+                    $state['evaluations'] = [];
+                }
             }
 
             $result = $operation($state);
@@ -659,6 +793,7 @@ final class DemoFileApi
                 'reason' => 'Dữ liệu mẫu: đã ẩn bình luận để minh họa lịch sử.',
                 'created_at' => $created('2'),
             ]],
+            'evaluations' => [],
             'settings' => ['classifier_mode' => 'default', 'sensitivity' => 'balanced'],
             'blocked_users' => [],
         ];

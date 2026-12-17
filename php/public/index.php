@@ -130,6 +130,10 @@ try {
             ),
         ]);
     }
+    if ($path === '/api/v1/moderation/statistics' && $method === 'GET') {
+        Http::authorizeModerator();
+        Http::respond(200, ['data' => $service->moderationStatistics()]);
+    }
     if ($path === '/api/v1/moderation/blocked-users' && $method === 'GET') {
         Http::authorizeModerator();
         Http::respond(200, ['data' => $service->listBlockedAuthors()]);
@@ -147,6 +151,18 @@ try {
         Http::authorizeModerator();
         $author = is_string($_GET['author_name'] ?? null) ? (string) $_GET['author_name'] : '';
         Http::respond(200, ['data' => $service->unblockAuthor($author)]);
+    }
+    if (preg_match('#^/api/v1/moderation/comments/([1-9][0-9]*)/evaluation$#', $path, $matches) === 1
+        && $method === 'PUT') {
+        $moderatorId = Http::authorizeModerator();
+        $body = Http::jsonBody();
+        Http::respond(200, ['data' => $service->saveEvaluation(
+            (int) $matches[1],
+            Http::stringField($body, 'ground_truth_label'),
+            Http::stringField($body, 'source_name'),
+            Http::stringField($body, 'license'),
+            $moderatorId,
+        )]);
     }
     if (preg_match('#^/api/v1/moderation/comments/([1-9][0-9]*)/history$#', $path, $matches) === 1
         && $method === 'GET') {

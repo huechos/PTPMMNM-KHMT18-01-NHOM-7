@@ -3,7 +3,12 @@
 This is the React/Vite frontend for the LiveTube viewer and moderation workflows.
 By default it reuses the Node.js demo API through a Vite proxy. An optional
 `php` backend mode connects the primary stream's post/comments/moderation queue
-to the PHP REST API; unsupported engagement features remain local prototypes.
+to the PHP REST API; moderator statistics and labeled-evaluation records are
+also read/written through PHP. Unsupported engagement features remain local
+prototypes.
+
+Vite 8 requires Node.js `^20.19.0` or `>=22.12.0`; use a supported Node.js LTS
+release and npm.
 
 ## Run locally
 
@@ -47,6 +52,9 @@ production. Viewer comments, the moderation queue and decisions sync to PHP by
 polling every three seconds. Reactions, follows, pinned comments, account data,
 and link/spam/keyword settings remain local prototypes. In `php` mode a hidden
 comment is restored directly to published status, matching the PHP API contract.
+Moderator status counts and classifier evaluation metrics come from PHP. In
+the moderation queue, a moderator can add or revise a binary ground-truth label
+and its source/license; those labels are separate from moderation decisions.
 
 In Studio's **Lọc bình luận bằng AI** section, a moderator can enable Qwen and
 choose strict, balanced, or lenient sensitivity. Saving the enabled setting

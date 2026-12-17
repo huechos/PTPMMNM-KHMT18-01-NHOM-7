@@ -177,9 +177,10 @@ sequenceDiagram
 ### Nguyễn Trung Kiên - CSDL/Dữ liệu
 
 - Chọn SQL hoặc kho tệp theo thống nhất nhóm; bảo đảm lưu bền và có thể truy vết.
-- Lưu riêng nhãn phân loại và quyết định của người duyệt, không ghi đè nhãn gốc.
+- Lưu riêng nhãn phân loại, quyết định của người duyệt và nhãn ground-truth; không ghi đè các loại nhãn lên nhau.
 - Dùng truy vấn tham số hóa nếu chọn SQL; ràng buộc duy nhất cho mã yêu cầu.
-- Bảo đảm dữ liệu thống kê có nhãn chuẩn để tính spam bỏ lọt và hợp lệ bị giữ nhầm.
+- Ghi nguồn, giấy phép và người gán nhãn cho mỗi bản ghi ground-truth; chỉ sử dụng dữ liệu có quyền chia sẻ phù hợp.
+- Cung cấp truy vấn số chờ/đã duyệt/ẩn, ma trận nhầm lẫn và kiểm tra toàn vẹn; không suy ra ground-truth từ trạng thái duyệt.
 
 ### Cao Minh Hưng - Python/SWEN AI/Phân loại
 
