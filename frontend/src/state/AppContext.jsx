@@ -568,8 +568,50 @@ export function AppProvider({ children }) {
         ownerId: user.email,
       })
       notify('Đã tạo livestream. Những người khác dùng cùng PHP API sẽ thấy trong danh sách.')
+      const liveId = demoApiState?.stream ? `php-${String(post.id)}` : '1'
+      setDemoApiState((current) => current ? {
+        ...current,
+        stream: current.stream ? current.stream : {
+          id: '1',
+          title: String(post.title || cleanTitle),
+          description: String(post.body || cleanDescription),
+          startedAt: Date.now(),
+          viewers: 0,
+          likes: 0,
+          viewerLiked: false,
+          subscribed: false,
+          pinnedId: null,
+          streamer: ownerName,
+          handle: `@${ownerName.toLocaleLowerCase('vi').replace(/[^a-z0-9]+/gi, '').slice(0, 24) || 'streamer'}`,
+          category: String(category || 'Giải trí'),
+          avatar: ownerName.slice(0, 1).toUpperCase(),
+          color: 'violet',
+          art: '◉',
+          started: 'Đang phát trực tiếp',
+          postId: String(post.id),
+          owner: user.email,
+        },
+        lives: current.stream
+          ? [...(current.lives || []).filter((item) => item.postId !== String(post.id)), {
+            id: `php-${String(post.id)}`,
+            title: String(post.title || cleanTitle),
+            description: String(post.body || cleanDescription),
+            streamer: ownerName,
+            handle: `@${ownerName.toLocaleLowerCase('vi').replace(/[^a-z0-9]+/gi, '').slice(0, 24) || 'streamer'}`,
+            category: String(category || 'Giải trí'),
+            viewers: 0,
+            avatar: ownerName.slice(0, 1).toUpperCase(),
+            color: 'violet',
+            art: '◉',
+            started: 'Đang phát trực tiếp',
+            featured: false,
+            owner: user.email,
+            postId: String(post.id),
+          }]
+          : (current.lives || []).filter((item) => item.postId !== String(post.id)),
+      } : current)
       return {
-        id: String(post.id),
+        id: liveId,
         title: String(post.title || cleanTitle),
         description: String(post.body || cleanDescription),
         streamer: ownerName,
@@ -612,7 +654,7 @@ export function AppProvider({ children }) {
     }))
     notify('Đã tạo livestream. Những người khác có thể xem trong danh sách đang phát.')
     return stream
-  }, [data.accounts, notify, updateData, user])
+  }, [data.accounts, demoApiState, notify, setDemoApiState, updateData, user])
 
   const endLive = useCallback(async (streamId) => {
     if (!user) throw new Error('Vui lòng đăng nhập.')
@@ -739,6 +781,52 @@ export function AppProvider({ children }) {
   const viewData = useMemo(() => {
     const customStreams = data.customStreams || []
     if (!demoApiState) return { ...data, streams: [...streams, ...customStreams] }
+    if (PHP_API_MODE) {
+      const primaryStream = demoApiState.stream ? {
+        ...streams[0],
+        ...demoApiState.stream,
+        id: '1',
+        streamer: demoApiState.stream.streamer || 'Kênh LiveTube',
+        handle: demoApiState.stream.handle || '@livetube',
+        category: demoApiState.stream.category || 'Livestream',
+        avatar: demoApiState.stream.avatar || 'LT',
+        color: demoApiState.stream.color || 'violet',
+        art: demoApiState.stream.art || '◉',
+        started: demoApiState.stream.started || 'Đang phát trực tiếp',
+        featured: false,
+      } : null
+      const phpStreams = primaryStream
+        ? [primaryStream, ...(demoApiState.lives || [])]
+        : [...(demoApiState.lives || [])]
+      const remoteComments = demoApiState.comments.map((comment) => mapDemoComment(comment, data.accounts, data.moderationReasons))
+      const phpEngagement = {
+        ...data.engagement,
+        ...Object.fromEntries(phpStreams.map((live) => [
+          live.id,
+          data.engagement[live.id] || {
+            likes: 0,
+            dislikes: 0,
+            reactions: {},
+            pinnedCommentId: null,
+          },
+        ])),
+      }
+      return {
+        ...data,
+        streams: phpStreams,
+        engagement: phpEngagement,
+        comments: [
+          ...data.comments.filter((comment) => comment.streamId !== '1' && !String(comment.streamId).startsWith('php-')),
+          ...remoteComments,
+        ],
+        moderationSettings: {
+          ...data.moderationSettings,
+          ai: demoApiState.settings?.ai || data.moderationSettings.ai,
+        },
+        moderationStatistics: demoApiState.moderationStatistics || null,
+        demoStream: primaryStream,
+      }
+    }
     const stream = {
       ...streams[0],
       ...demoApiState.stream,
@@ -758,30 +846,6 @@ export function AppProvider({ children }) {
       ...customStreams.filter((item) => !(demoApiState.lives || []).some((live) => live.id === item.id)),
     ]
     const remoteComments = demoApiState.comments.map((comment) => mapDemoComment(comment, data.accounts, data.moderationReasons))
-    if (PHP_API_MODE) {
-      const remoteCommentIds = new Set(remoteComments.map((comment) => comment.id))
-      const ownUnpublishedComments = data.comments.filter((comment) => (
-        comment.streamId === '1'
-        && comment.author === user?.email
-        && comment.status !== 'published'
-        && !remoteCommentIds.has(comment.id)
-      ))
-      return {
-        ...data,
-        streams: displayStreams,
-        comments: [
-          ...data.comments.filter((comment) => comment.streamId !== '1'),
-          ...remoteComments,
-          ...ownUnpublishedComments,
-        ],
-        moderationSettings: {
-          ...data.moderationSettings,
-          ai: demoApiState.settings?.ai || data.moderationSettings.ai,
-        },
-        moderationStatistics: demoApiState.moderationStatistics || null,
-        demoStream: stream,
-      }
-    }
     const comments = [
       ...data.comments.filter((comment) => comment.streamId !== '1'),
       ...remoteComments,

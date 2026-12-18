@@ -42,7 +42,9 @@ function mapComment(comment) {
 
   return {
     id: String(comment.id),
-    streamId: String(comment.post_id || '1'),
+    streamId: String(comment.post_id || '1') === '1'
+      ? '1'
+      : `php-${String(comment.post_id)}`,
     name: String(comment.author_name || 'Người xem'),
     text: String(comment.body || ''),
     role: 'viewer',
@@ -85,10 +87,7 @@ export function mapPhpCommentToDemo(comment) {
 export async function fetchPhpState({ moderator = false, version = 1 } = {}) {
   const postsResult = await requestJson('/posts')
   if (!Array.isArray(postsResult?.data)) throw new Error('PHP API trả về danh sách bài đăng không hợp lệ.')
-  const post = postsResult.data.find((item) => String(item.id) === '1') || postsResult.data[0]
-  if (!post) {
-    throw new Error('PHP API chưa có bài đăng. Hãy tạo một bài mẫu trước khi kết nối frontend.')
-  }
+  const post = postsResult.data.find((item) => String(item.id) === '1') || postsResult.data[0] || null
   const commentPosts = postsResult.data
   const commentResults = await Promise.all(commentPosts.map(async (item) => {
     const path = moderator
@@ -128,27 +127,31 @@ export async function fetchPhpState({ moderator = false, version = 1 } = {}) {
 
   const stream = streams[0]
   const engagement = createInitialEngagement([stream])[stream.id]
+  const lives = postsResult.data
+    .filter((item) => !post || String(item.id) !== String(post.id))
+    .map((item, index) => ({
+      id: `php-${String(item.id)}`,
+      title: String(item.title || ''),
+      description: String(item.body || ''),
+      streamer: String(item.owner_name || 'Streamer'),
+      handle: `@${String(item.owner_name || 'streamer').toLocaleLowerCase('vi').replace(/[^a-z0-9]+/gi, '').slice(0, 24)}`,
+      category: 'Trò chuyện',
+      viewers: 0,
+      avatar: String(item.owner_name || 'S').slice(0, 1).toUpperCase(),
+      color: ['violet', 'blue', 'orange'][index % 3],
+      art: '◉',
+      started: 'Đang phát trực tiếp',
+      featured: false,
+      owner: String(item.owner_id || item.owner_name || ''),
+      postId: String(item.id),
+    }))
+
   return {
     version,
     comments: comments.map(mapComment),
-    lives: postsResult.data
-      .filter((item) => String(item.id) !== '1')
-      .map((item, index) => ({
-        id: String(item.id),
-        title: String(item.title || ''),
-        description: String(item.body || ''),
-        streamer: String(item.owner_name || 'Streamer'),
-        handle: `@${String(item.owner_name || 'streamer').toLocaleLowerCase('vi').replace(/[^a-z0-9]+/gi, '').slice(0, 24)}`,
-        category: 'Trò chuyện',
-        viewers: 0,
-        avatar: String(item.owner_name || 'S').slice(0, 1).toUpperCase(),
-        color: ['violet', 'blue', 'orange'][index % 3],
-        art: '◉',
-        started: 'Đang phát trực tiếp',
-        featured: false,
-        owner: String(item.owner_id || item.owner_name || ''),
-      })),
-    stream: {
+    lives,
+    stream: post ? {
+      id: '1',
       title: String(post.title || ''),
       description: String(post.body || ''),
       startedAt: Date.now() - 42 * 60 * 1000,
@@ -165,7 +168,8 @@ export async function fetchPhpState({ moderator = false, version = 1 } = {}) {
       art: stream.art,
       started: stream.started,
       postId: String(post.id),
-    },
+      owner: String(post.owner_id || post.owner_name || ''),
+    } : null,
     settings: moderationSettings,
     moderationStatistics,
   }
@@ -179,13 +183,20 @@ function createIdempotencyKey() {
 }
 
 export async function endPhpLive(postId, ownerId) {
+  postId = normalizePhpPostId(postId)
   const query = new URLSearchParams({ owner_id: String(ownerId || '') })
   const result = await requestJson(`/posts/${encodeURIComponent(postId)}?${query}`, { method: 'DELETE' })
   if (!result?.data?.ended) throw new Error('PHP API không xác nhận đã kết thúc livestream.')
   return result.data
 }
 
+function normalizePhpPostId(streamId) {
+  const value = String(streamId || '')
+  return value.startsWith('php-') ? value.slice(4) : value
+}
+
 export async function submitPhpComment(postId, authorName, body) {
+  postId = normalizePhpPostId(postId)
   const pendingRequest = getPendingCommentRequest(postId, authorName, body)
   const result = await requestJson(`/posts/${encodeURIComponent(postId)}/comments`, {
     method: 'POST',

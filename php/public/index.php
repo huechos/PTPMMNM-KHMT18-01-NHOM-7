@@ -57,13 +57,18 @@ try {
         Http::respond(200, ['data' => $service->listPosts()]);
     }
     if ($method === 'POST' && $path === '/api/v1/posts') {
-        Http::authorizeModerator();
         $body = Http::jsonBody();
         $post = $service->createPost(
             Http::stringField($body, 'title'),
             Http::stringField($body, 'body'),
+            Http::stringField($body, 'owner_name', false),
+            Http::stringField($body, 'owner_id', false),
         );
         Http::respond(201, ['data' => $post]);
+    }
+    if (preg_match('#^/api/v1/posts/([1-9][0-9]*)$#', $path, $matches) === 1 && $method === 'DELETE') {
+        $ownerId = is_string($_GET['owner_id'] ?? null) ? (string) $_GET['owner_id'] : '';
+        Http::respond(200, ['data' => $service->endPost((int) $matches[1], $ownerId)]);
     }
     if (preg_match('#^/api/v1/posts/([1-9][0-9]*)/comments$#', $path, $matches) === 1) {
         $postId = (int) $matches[1];

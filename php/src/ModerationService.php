@@ -19,11 +19,11 @@ final class ModerationService
     public function listPosts(): array
     {
         return $this->db->query(
-            'SELECT id, title, body, created_at FROM posts ORDER BY created_at DESC, id DESC',
+            'SELECT id, title, body, owner_name, owner_id, created_at FROM posts ORDER BY created_at DESC, id DESC',
         )->fetchAll();
     }
 
-    public function createPost(string $title, string $body): array
+    public function createPost(string $title, string $body, string $ownerName = '', string $ownerId = ''): array
     {
         $title = trim($title);
         $body = trim($body);
@@ -31,9 +31,52 @@ final class ModerationService
             throw new ApiException(422, 'invalid_post', 'Title and body are required and must be within the size limits.');
         }
 
-        $statement = $this->db->prepare('INSERT INTO posts (title, body) VALUES (:title, :body)');
-        $statement->execute(['title' => $title, 'body' => $body]);
+        $statement = $this->db->prepare(
+            'INSERT INTO posts (title, body, owner_name, owner_id)
+             VALUES (:title, :body, NULLIF(:owner_name, \'\'), NULLIF(:owner_id, \'\'))',
+        );
+        $statement->execute([
+            'title' => $title,
+            'body' => $body,
+            'owner_name' => trim($ownerName),
+            'owner_id' => trim($ownerId),
+        ]);
         return $this->postById((int) $this->db->lastInsertId());
+    }
+
+    public function endPost(int $postId, string $ownerId): array
+    {
+        if ($postId === 1) {
+            throw new ApiException(409, 'cannot_end_seed_live', 'Livestream mẫu không thể kết thúc qua API này.');
+        }
+        $this->requirePost($postId);
+        $post = $this->postById($postId);
+        $storedOwnerId = (string) ($post['owner_id'] ?? '');
+        if ($storedOwnerId === '' || strcasecmp($storedOwnerId, trim($ownerId)) !== 0) {
+            throw new ApiException(403, 'not_post_owner', 'Chỉ chủ livestream mới có thể kết thúc.');
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $commentIds = $this->db->prepare('SELECT id FROM comments WHERE post_id = :post_id');
+            $commentIds->execute(['post_id' => $postId]);
+            $ids = array_map('intval', array_column($commentIds->fetchAll(), 'id'));
+            if ($ids !== []) {
+                $placeholders = implode(',', array_fill(0, count($ids), '?'));
+                $this->db->prepare("DELETE FROM comment_evaluations WHERE comment_id IN ({$placeholders})")->execute($ids);
+                $this->db->prepare("DELETE FROM moderation_history WHERE comment_id IN ({$placeholders})")->execute($ids);
+                $this->db->prepare("DELETE FROM comments WHERE id IN ({$placeholders})")->execute($ids);
+            }
+            $deletePost = $this->db->prepare('DELETE FROM posts WHERE id = :post_id');
+            $deletePost->execute(['post_id' => $postId]);
+            $this->db->commit();
+        } catch (Throwable $error) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $error;
+        }
+        return ['id' => $postId, 'ended' => true];
     }
 
     public function listPublishedComments(int $postId): array
@@ -480,7 +523,9 @@ final class ModerationService
 
     private function postById(int $id): array
     {
-        $statement = $this->db->prepare('SELECT id, title, body, created_at FROM posts WHERE id = :id');
+        $statement = $this->db->prepare(
+            'SELECT id, title, body, owner_name, owner_id, created_at FROM posts WHERE id = :id',
+        );
         $statement->execute(['id' => $id]);
         $post = $statement->fetch();
         if ($post === false) {

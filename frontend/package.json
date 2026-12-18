@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev.mjs",
     "build": "vite build",
     "lint": "oxlint",
     "test": "node --test src/state/commentModeration.test.js src/state/demoApi.test.js src/state/engagement.test.js src/state/phpApi.test.js",

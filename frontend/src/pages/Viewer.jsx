@@ -111,14 +111,15 @@ export function HomePage() {
     day: 'numeric',
     month: 'long',
   }).format(new Date()).toLocaleUpperCase('vi'))
-  const featured = data.streams.find((stream) => stream.featured)
+  const featured = data.streams.find((stream) => stream.featured) || data.streams[0]
   const recommended = [...data.streams].sort((a, b) => b.viewers - a.viewers).slice(1)
   const filtered = category === 'Tất cả' ? recommended : recommended.filter((stream) => stream.category === category)
 
   return <div className="page-wrap home-page">
     <div className="welcome-line"><span className="eyebrow">{todayLabel}</span><span className="live-now"><i /> {data.streams.length} kênh đang phát</span></div>
     <ApiConnectionNotice status={demoApiStatus} error={demoApiError} onRetry={retryDemoApi} />
-    <section className={`featured-hero art-${featured.color}`}>
+    {!featured && <section className="empty-state"><div><MonitorPlay size={22} /></div><h3>Chưa có livestream đang phát</h3><p>Hãy đăng nhập và tạo livestream đầu tiên.</p><Link className="button button-primary" to="/create-live">Tạo livestream</Link></section>}
+    {featured && <section className={`featured-hero art-${featured.color}`}>
       <div className="featured-visual"><span className="featured-orbit orbit-one" /><span className="featured-orbit orbit-two" /><span className="featured-art">{featured.art}</span><div className="featured-sound"><i /><i /><i /><i /><i /><i /><i /></div></div>
       <div className="featured-content">
         <span className="featured-kicker"><span className="live-badge"><i /> ĐANG PHÁT</span><span>ĐỀ XUẤT CHO BẠN</span></span>
@@ -128,7 +129,7 @@ export function HomePage() {
         <Link className="button button-primary" to={`/live/${featured.id}`}><Play size={16} fill="currentColor" /> Vào xem livestream</Link>
       </div>
       <span className="hero-glow" />
-    </section>
+    </section>}
 
     <section className="category-section" id="categories">
       <div className="section-heading"><div><span className="eyebrow">TÌM THEO SỞ THÍCH</span><h2>Danh mục</h2></div><Link to="/lives" className="text-link">Tất cả danh mục <ArrowRight size={15} /></Link></div>
